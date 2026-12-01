@@ -155,7 +155,7 @@ export interface ValueSetsSearchCriteria {
   includeExpansion?: boolean;
 }
 
-export interface ValueSetExpansion {
+export interface ValueSetExpansionResult {
   url: string;
   version: string;
   valueSetExpansion: string;
@@ -646,7 +646,7 @@ export class TerminologyServiceApi {
   async getValueSetExpansionByUrlAndVersion(
     url: string,
     version: string
-  ): Promise<ValueSetExpansion> {
+  ): Promise<ValueSetExpansionResult> {
     const response = await axios.get(
       `${this.baseUrl}/terminology/value-set/expand`,
       {
