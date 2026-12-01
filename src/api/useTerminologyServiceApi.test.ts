@@ -662,6 +662,37 @@ describe("useTerminologyServiceApi", () => {
         expect(result).toEqual(response);
       });
     });
+
+    describe("getValueSetExpansionByUrlAndVersion", () => {
+      it("gets the value set expansion by URL and version", async () => {
+        const url = "http://example.org/fhir/ValueSet/test";
+        const version = "1.0.0";
+        const expansion = {
+          url,
+          version,
+          valueSetExpansion: '{"resourceType":"ValueSet"}',
+          errorCode: null,
+        };
+        mockedAxios.get.mockResolvedValueOnce({ data: expansion });
+
+        const result = await api.getValueSetExpansionByUrlAndVersion(
+          url,
+          version
+        );
+
+        expect(mockedAxios.get).toHaveBeenCalledWith(
+          `${baseUrl}/terminology/value-set/expand`,
+          {
+            headers: {
+              Authorization: `Bearer ${getAccessToken()}`,
+            },
+            params: { url, version },
+          }
+        );
+        expect(result).toEqual(expansion);
+      });
+    });
+
     describe("addValueSet", () => {
       const validValueSet = {
         url: "http://example.org/fhir/ValueSet/test",
