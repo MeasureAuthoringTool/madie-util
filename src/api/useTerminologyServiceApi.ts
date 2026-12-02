@@ -32,6 +32,13 @@ export type ValueSet = {
   errorMsg: string;
 };
 
+export type ValueSetError =
+  | "TOO_COSTLY"
+  | "BUSINESS_RULE"
+  | "NOT_SUPPORTED"
+  | "CODE_INVALID"
+  | "NOT_FOUND";
+
 export interface AddValueSetForAdmin {
   url: string;
   version?: string;
@@ -46,6 +53,7 @@ export interface ValueSetDisplayForAdmin {
   lastUpdated: string;
   manuallyModified: boolean;
   unavailable: boolean;
+  error?: ValueSetError | null;
   valueSet: string;
 }
 
@@ -55,6 +63,7 @@ export interface ValueSetDisplayForAdmin {
   version?: string;
   lastUpdated: string;
   manuallyModified: boolean;
+  error?: ValueSetError | null;
   valueSet: string;
 }
 
@@ -144,6 +153,18 @@ export interface ValueSetsSearchCriteria {
   manifestExpansion?: unknown;
   valueSetParams?: ValueSetSearchCriteriaValueSetParam[];
   includeExpansion?: boolean;
+}
+
+export interface ValueSetExpansionResult {
+  url: string;
+  version: string;
+  valueSetExpansion: string;
+  errorCode:
+    | "TOO_COSTLY"
+    | "BUSINESS_RULE"
+    | "NOT_SUPPORTED"
+    | "CODE_INVALID"
+    | "NOT_FOUND";
 }
 
 export class TerminologyServiceApi {
@@ -616,6 +637,25 @@ export class TerminologyServiceApi {
       {
         headers: {
           Authorization: `Bearer ${this.getAccessToken()}`,
+        },
+      }
+    );
+    return response.data;
+  }
+
+  async getValueSetExpansionByUrlAndVersion(
+    url: string,
+    version: string
+  ): Promise<ValueSetExpansionResult> {
+    const response = await axios.get(
+      `${this.baseUrl}/terminology/value-set/expand`,
+      {
+        headers: {
+          Authorization: `Bearer ${this.getAccessToken()}`,
+        },
+        params: {
+          url,
+          version,
         },
       }
     );
