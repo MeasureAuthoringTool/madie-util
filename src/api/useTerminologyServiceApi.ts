@@ -43,7 +43,7 @@ export type ValueSet = {
   errorMsg: string;
 };
 
-export type ValueSetError =
+export type ValueSetExpansionErrorCodes =
   | "TOO_COSTLY"
   | "BUSINESS_RULE"
   | "NOT_SUPPORTED"
@@ -64,7 +64,7 @@ export interface ValueSetDisplayForAdmin {
   lastUpdated: string;
   manuallyModified: boolean;
   unavailable: boolean;
-  error?: ValueSetError | null;
+  error?: ValueSetExpansionErrorCodes | null;
   valueSet: string;
 }
 
@@ -74,7 +74,7 @@ export interface ValueSetDisplayForAdmin {
   version?: string;
   lastUpdated: string;
   manuallyModified: boolean;
-  error?: ValueSetError | null;
+  error?: ValueSetExpansionErrorCodes | null;
   valueSet: string;
 }
 
@@ -205,12 +205,7 @@ export interface ValueSetExpansionResult {
   url: string;
   version: string;
   valueSetExpansion: string;
-  errorCode:
-    | "TOO_COSTLY"
-    | "BUSINESS_RULE"
-    | "NOT_SUPPORTED"
-    | "CODE_INVALID"
-    | "NOT_FOUND";
+  errorCode: ValueSetExpansionErrorCodes;
 }
 
 export class TerminologyServiceApi {
