@@ -699,6 +699,28 @@ export class MeasureServiceApi {
     );
   }
 
+  async changeMeasureVersion(
+    id: string,
+    inCorrectVersion: string,
+    draftVersion: string
+  ): Promise<Measure> {
+    console.log("here")
+    const response = await axios.put<Measure>(
+      `${this.baseUrl}/measures/${id}/change-version`,
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${this.getAccessToken()}`,
+        },
+        params: {
+          inCorrectVersion,
+          draftVersion,
+        },
+      }
+    );
+    return response.data;
+  }
+
   async correctMeasureVersion(
     id: string,
     inCorrectVersion: string,

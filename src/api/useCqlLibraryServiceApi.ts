@@ -366,6 +366,31 @@ export class CqlLibraryServiceApi {
     }
   }
 
+  /*
+   * Non-admin counterpart of correctLibraryVersion: reverts a library the user
+   * owns or is shared on to a lower version in a draft state.
+   */
+  async changeLibraryVersion(
+    id: string,
+    inCorrectVersion: string,
+    draftVersion: string
+  ): Promise<CqlLibrary> {
+    const response = await axios.put<CqlLibrary>(
+      `${this.baseUrl}/cql-libraries/${id}/change-version`,
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${this.getAccessToken()}`,
+        },
+        params: {
+          inCorrectVersion,
+          draftVersion,
+        },
+      }
+    );
+    return response.data;
+  }
+
   async correctLibraryVersion(
     id: string,
     inCorrectVersion: string,
