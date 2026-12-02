@@ -201,6 +201,18 @@ type CQLCodeWithCodeSystemOid = {
   codeSystemOid: string;
 };
 
+export interface ValueSetExpansionResult {
+  url: string;
+  version: string;
+  valueSetExpansion: string;
+  errorCode:
+    | "TOO_COSTLY"
+    | "BUSINESS_RULE"
+    | "NOT_SUPPORTED"
+    | "CODE_INVALID"
+    | "NOT_FOUND";
+}
+
 export class TerminologyServiceApi {
   constructor(private baseUrl: string, private getAccessToken: () => string) {}
 
@@ -1044,6 +1056,25 @@ export class TerminologyServiceApi {
       {
         headers: {
           Authorization: `Bearer ${this.getAccessToken()}`,
+        },
+      }
+    );
+    return response.data;
+  }
+
+  async getValueSetExpansionByUrlAndVersion(
+    url: string,
+    version: string
+  ): Promise<ValueSetExpansionResult> {
+    const response = await axios.get(
+      `${this.baseUrl}/terminology/value-set/expand`,
+      {
+        headers: {
+          Authorization: `Bearer ${this.getAccessToken()}`,
+        },
+        params: {
+          url,
+          version,
         },
       }
     );
