@@ -72,8 +72,6 @@
       min-width: 0;
     }
 
-    /* New Draft Version # and Intended Final Version # share one row, with
-       Current Version # on its own row above them. */
     &.version-change-criteria .current-version {
       grid-column: 1 / -1;
 

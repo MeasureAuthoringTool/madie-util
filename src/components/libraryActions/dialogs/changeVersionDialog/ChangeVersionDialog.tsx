@@ -47,10 +47,6 @@ export const NEW_VERSION_TOOLTIP =
 export const INTENDED_FINAL_VERSION_TOOLTIP =
   "Enter the version number you intend this library to have the next time you version it.";
 
-/*
- * Renders a criterion with its version format token emphasized, as in the
- * approved design.
- */
 export const renderCriterion = (criterion: string): React.ReactNode => {
   const token = "#.#.###";
   const segments = criterion.split(token);
@@ -154,8 +150,6 @@ export default function ChangeVersionDialog({
       )
     : "";
 
-  // Errors surface only once the field has been visited, per the blur-based
-  // validation in the requirements, but clear as soon as the value is valid.
   const newVersionError = newVersionTouched ? newVersionValidationError : "";
   const intendedFinalVersionError = intendedFinalVersionTouched
     ? intendedFinalVersionValidationError

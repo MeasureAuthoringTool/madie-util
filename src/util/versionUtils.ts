@@ -65,10 +65,6 @@ export const INTENDED_FINAL_VERSION_FORMAT_ERROR =
 export const NEW_DRAFT_LOWER_THAN_INTENDED_FINAL_ERROR =
   "New Draft Version # must be lower than the Intended Final Version #";
 
-/*
- * The selected entity's own record is excluded: its version is the one being
- * vacated by the change, so it is never a conflict for either field.
- */
 export const isVersionAlreadyUsed = <
   T extends { id?: string; version?: string }
 >(

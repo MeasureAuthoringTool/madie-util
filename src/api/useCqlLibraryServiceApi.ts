@@ -366,10 +366,6 @@ export class CqlLibraryServiceApi {
     }
   }
 
-  /*
-   * Non-admin counterpart of correctLibraryVersion: reverts a library the user
-   * owns or is shared on to a lower version in a draft state.
-   */
   async changeLibraryVersion(
     id: string,
     inCorrectVersion: string,
