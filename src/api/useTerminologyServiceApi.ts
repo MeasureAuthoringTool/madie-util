@@ -166,6 +166,7 @@ export interface ValueSetsSearchCriteria {
   includeExpansion?: boolean;
 }
 
+<<<<<<< HEAD
 export type ValueSetSearchParams = {
   oid: string;
   url?: string;
@@ -200,6 +201,19 @@ type CQLCodeWithCodeSystemOid = {
   cqlCode: CQL.CQLCode;
   codeSystemOid: string;
 };
+=======
+export interface ValueSetExpansion {
+  url: string;
+  version: string;
+  valueSetExpansion: string;
+  errorCode:
+    | "TOO_COSTLY"
+    | "BUSINESS_RULE"
+    | "NOT_SUPPORTED"
+    | "CODE_INVALID"
+    | "NOT_FOUND";
+}
+>>>>>>> 3b17e89 (MAT-10788 get valueset expansion by url and optional version)
 
 export class TerminologyServiceApi {
   constructor(private baseUrl: string, private getAccessToken: () => string) {}
@@ -1044,6 +1058,25 @@ export class TerminologyServiceApi {
       {
         headers: {
           Authorization: `Bearer ${this.getAccessToken()}`,
+        },
+      }
+    );
+    return response.data;
+  }
+
+  async getValueSetExpansionByUrlAndVersion(
+    url: string,
+    version: string
+  ): Promise<ValueSetExpansion> {
+    const response = await axios.get(
+      `${this.baseUrl}/terminology/value-set/expand`,
+      {
+        headers: {
+          Authorization: `Bearer ${this.getAccessToken()}`,
+        },
+        params: {
+          url,
+          version,
         },
       }
     );
