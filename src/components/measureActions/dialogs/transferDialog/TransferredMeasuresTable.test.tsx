@@ -42,6 +42,32 @@ const mockMeasure3 = {
   },
 } as Measure;
 
+const mockUsqcMeasure = {
+  id: "TestMeasureId4",
+  measureName: "The Measure for Testing 4",
+  model: Model.US_QUALITY_0_5_0,
+  createdBy: testUser,
+  measureSetId: "MeasureSetId4",
+  measureSet: {
+    measureSetId: "MeasureSetId4",
+    cmsId: 4,
+    owner: "owner4",
+  },
+} as Measure;
+
+const mockQdmMeasureWithCmsId = {
+  id: "TestMeasureId5",
+  measureName: "The Measure for Testing 5",
+  model: Model.QDM_5_6,
+  createdBy: testUser,
+  measureSetId: "MeasureSetId5",
+  measureSet: {
+    measureSetId: "MeasureSetId5",
+    cmsId: 5,
+    owner: "owner5",
+  },
+} as Measure;
+
 describe("TransferredMeasuresTable component", () => {
   it("should render table with measures without owner column", () => {
     render(
@@ -108,6 +134,29 @@ describe("TransferredMeasuresTable component", () => {
     );
 
     expect(screen.getByText("0001FHIR")).toBeInTheDocument();
+  });
+
+  it("should display CMS ID with FHIR suffix for US Quality Core measures", () => {
+    render(
+      <TransferredMeasuresTable
+        measures={[mockUsqcMeasure]}
+        showOwnerColumn={false}
+      />
+    );
+
+    expect(screen.getByText("0004FHIR")).toBeInTheDocument();
+  });
+
+  it("should display a QDM CMS ID padded but without the FHIR suffix", () => {
+    render(
+      <TransferredMeasuresTable
+        measures={[mockQdmMeasureWithCmsId]}
+        showOwnerColumn={false}
+      />
+    );
+
+    expect(screen.getByText("0005")).toBeInTheDocument();
+    expect(screen.queryByText("0005FHIR")).not.toBeInTheDocument();
   });
 
   it("should display CMS ID without FHIR suffix for QDM measures", () => {
