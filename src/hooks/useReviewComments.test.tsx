@@ -2,20 +2,30 @@ import { act, renderHook } from "@testing-library/react-hooks";
 import useReviewComments, {
   COMMENT_NOT_FOUND_ERROR,
   COMMENT_SAVE_ERROR,
+  COMMENT_READ_ERROR,
   REVIEW_LOAD_ERROR,
 } from "./useReviewComments";
 
 const mockMeasureApi = {
   getMeasureReview: jest.fn(),
   updateMeasureReview: jest.fn(),
+  markCommentsRead: jest.fn(),
+  isReviewNoteRead: jest.fn(),
+  markReviewNoteRead: jest.fn(),
 };
 const mockLibraryApi = {
   getCqlLibraryReview: jest.fn(),
   updateCqlLibraryReview: jest.fn(),
+  markCommentsRead: jest.fn(),
+  isReviewNoteRead: jest.fn(),
+  markReviewNoteRead: jest.fn(),
 };
 
 jest.mock("../api/useMeasureReviewServiceApi", () => () => mockMeasureApi);
 jest.mock("../api/useCqlLibraryReviewServiceApi", () => () => mockLibraryApi);
+jest.mock("./useOktaTokens", () => () => ({
+  getUserName: () => "user1",
+}));
 
 const existing = {
   id: "c1",
@@ -43,6 +53,12 @@ describe("useReviewComments", () => {
       Promise.resolve(review)
     );
     mockLibraryApi.getCqlLibraryReview.mockResolvedValue(null);
+    mockMeasureApi.markCommentsRead.mockResolvedValue(undefined);
+    mockLibraryApi.markCommentsRead.mockResolvedValue(undefined);
+    mockMeasureApi.isReviewNoteRead.mockResolvedValue(false);
+    mockLibraryApi.isReviewNoteRead.mockResolvedValue(false);
+    mockMeasureApi.markReviewNoteRead.mockResolvedValue(undefined);
+    mockLibraryApi.markReviewNoteRead.mockResolvedValue(undefined);
   });
 
   it("loads the measure review and exposes its comments", async () => {
@@ -54,6 +70,161 @@ describe("useReviewComments", () => {
     expect(mockMeasureApi.getMeasureReview).toHaveBeenCalledWith("m1");
     expect(result.current.review).toEqual(measureReview);
     expect(result.current.comments).toEqual([existing]);
+  });
+
+  it.each(["measure", "library"] as const)(
+    "persists %s read receipts before updating only the exposed items",
+    async (entityType) => {
+      const unreadReply = { ...existing, id: "reply" };
+      const hidden = { ...existing, id: "hidden" };
+      const loaded = {
+        ...measureReview,
+        comments: [{ ...existing, replies: [unreadReply] }, hidden],
+      };
+      mockMeasureApi.getMeasureReview.mockResolvedValue(loaded);
+      mockLibraryApi.getCqlLibraryReview.mockResolvedValue(loaded);
+      const api = entityType === "measure" ? mockMeasureApi : mockLibraryApi;
+      let finish: () => void;
+      api.markCommentsRead.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          })
+      );
+      const { result, waitForNextUpdate } = renderHook(() =>
+        useReviewComments(entityType, "m1")
+      );
+      await waitForNextUpdate();
+      let saving: Promise<boolean>;
+      act(() => {
+        saving = result.current.markCommentsRead([
+          existing,
+          unreadReply,
+          existing,
+        ]);
+      });
+      expect(result.current.comments[0].readByUsers).toBeUndefined();
+      await act(() => result.current.markCommentsRead([existing]));
+      expect(api.markCommentsRead).toHaveBeenCalledTimes(1);
+      expect(api.markCommentsRead).toHaveBeenCalledWith("m1", ["c1", "reply"]);
+      await act(async () => {
+        finish();
+        await saving;
+      });
+      expect(result.current.comments[0].readByUsers).toEqual(["user1"]);
+      expect(result.current.comments[0].replies[0].readByUsers).toEqual([
+        "user1",
+      ]);
+      expect(result.current.comments[1].readByUsers).toBeUndefined();
+      await act(() =>
+        result.current.markCommentsRead(result.current.comments.slice(0, 1))
+      );
+      expect(api.markCommentsRead).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it("reports failed read updates without clearing unread indicators and allows retry", async () => {
+    const onError = jest.fn();
+    mockMeasureApi.markCommentsRead.mockRejectedValueOnce(new Error("offline"));
+    const { result, waitForNextUpdate } = renderHook(() =>
+      useReviewComments("measure", "m1", onError)
+    );
+    await waitForNextUpdate();
+    await act(async () => {
+      expect(await result.current.markCommentsRead([existing])).toBe(false);
+    });
+    expect(onError).toHaveBeenCalledWith(COMMENT_READ_ERROR);
+    expect(result.current.comments[0].readByUsers).toBeUndefined();
+    await act(() => result.current.markCommentsRead([existing]));
+    expect(result.current.comments[0].readByUsers).toEqual(["user1"]);
+  });
+
+  it("ignores read responses for an entity the user has left", async () => {
+    let finish: () => void;
+    mockMeasureApi.markCommentsRead.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    const { result, waitForNextUpdate, rerender } = renderHook(
+      ({ id }) => useReviewComments("measure", id),
+      { initialProps: { id: "m1" } }
+    );
+    await waitForNextUpdate();
+    let saving: Promise<boolean>;
+    act(() => {
+      saving = result.current.markCommentsRead([existing]);
+    });
+    mockMeasureApi.getMeasureReview.mockResolvedValue({
+      ...measureReview,
+      measureId: "m2",
+    });
+    rerender({ id: "m2" });
+    await waitForNextUpdate();
+    await act(async () => {
+      finish();
+      await saving;
+    });
+    expect(result.current.comments[0].readByUsers).toBeUndefined();
+  });
+
+  it.each(["measure", "library"] as const)(
+    "persists the %s generated review note read state and resets for a new event",
+    async (entityType) => {
+      const stamp = "2026-12-02T00:00:00Z";
+      const api = entityType === "measure" ? mockMeasureApi : mockLibraryApi;
+      const get =
+        entityType === "measure"
+          ? mockMeasureApi.getMeasureReview
+          : mockLibraryApi.getCqlLibraryReview;
+      get.mockResolvedValue({ ...measureReview, markedForReviewAt: stamp });
+      const hook = renderHook(() => useReviewComments(entityType, "m1"));
+      await hook.waitFor(() =>
+        expect(api.isReviewNoteRead).toHaveBeenCalledWith("m1", stamp)
+      );
+      expect(hook.result.current.hasUnreadReviewNote).toBe(true);
+      await act(() => hook.result.current.markReviewNoteRead());
+      expect(api.markReviewNoteRead).toHaveBeenCalledWith("m1", stamp);
+      expect(hook.result.current.hasUnreadReviewNote).toBe(false);
+      hook.unmount();
+      api.isReviewNoteRead.mockResolvedValue(true);
+      const reloaded = renderHook(() => useReviewComments(entityType, "m1"));
+      await reloaded.waitFor(() => {
+        expect(reloaded.result.current.review?.markedForReviewAt).toBe(stamp);
+        expect(reloaded.result.current.hasUnreadReviewNote).toBe(false);
+      });
+      const nextStamp = "2026-12-03T00:00:00Z";
+      api.isReviewNoteRead.mockResolvedValue(false);
+      get.mockResolvedValue({ ...measureReview, markedForReviewAt: nextStamp });
+      await act(() => reloaded.result.current.reloadReview());
+      await reloaded.waitFor(() =>
+        expect(api.isReviewNoteRead).toHaveBeenLastCalledWith("m1", nextStamp)
+      );
+      expect(reloaded.result.current.hasUnreadReviewNote).toBe(true);
+    }
+  );
+
+  it("does not clear the review note when persistence fails", async () => {
+    mockMeasureApi.getMeasureReview.mockResolvedValue({
+      ...measureReview,
+      markedForReviewAt: "2026-12-02T00:00:00Z",
+    });
+    mockMeasureApi.markReviewNoteRead.mockRejectedValueOnce(
+      new Error("offline")
+    );
+    const onError = jest.fn();
+    const { result, waitFor } = renderHook(() =>
+      useReviewComments("measure", "m1", onError)
+    );
+    await waitFor(() =>
+      expect(mockMeasureApi.isReviewNoteRead).toHaveBeenCalled()
+    );
+    await act(async () => {
+      expect(await result.current.markReviewNoteRead()).toBe(false);
+    });
+    expect(onError).toHaveBeenCalledWith(COMMENT_READ_ERROR);
+    expect(result.current.hasUnreadReviewNote).toBe(true);
   });
 
   it("uses the library api for a library", async () => {

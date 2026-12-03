@@ -17,23 +17,27 @@ export const countComments = (
   );
 
 export const isCommentUnread = (
-  comment: Comment,
+  // Service read receipts include timestamps; older frontend models expose only IDs.
+  comment: Comment & { readBy?: Array<{ harpId: string; readAt?: string }> },
   currentUserId?: string
 ): boolean => {
   const userId = normalizeUserId(currentUserId);
   return (
     comment.content !== null &&
     (!userId ||
-      !(comment.readByUsers ?? []).some(
+      (!(comment.readByUsers ?? []).some(
         (reader) => normalizeUserId(reader) === userId
-      ))
+      ) &&
+        !(comment.readBy ?? []).some(
+          (reader) => normalizeUserId(reader.harpId) === userId
+        )))
   );
 };
 
 export const countUnreadComments = (
   comments?: Comment[],
   currentUserId?: string,
-  hasReviewNote?: boolean
+  hasUnreadReviewNote?: boolean
 ): number =>
   (comments ?? []).reduce(
     (total, comment) =>
@@ -42,6 +46,5 @@ export const countUnreadComments = (
       (comment.replies ?? []).filter((reply) =>
         isCommentUnread(reply, currentUserId)
       ).length,
-    // The synthetic review note has no persisted read markers.
-    hasReviewNote ? 1 : 0
+    hasUnreadReviewNote ? 1 : 0
   );

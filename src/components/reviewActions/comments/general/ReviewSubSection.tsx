@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import {
   Accordion,
   AccordionDetails,
@@ -23,6 +23,9 @@ export interface ReviewSubSectionProps {
   expanded?: boolean;
   onToggle?: CommentSubSectionProps["onToggle"];
   highlighted?: boolean;
+  unread?: boolean;
+  visible?: boolean;
+  onMarkRead?: () => Promise<boolean>;
 }
 
 const ReviewSubSection = ({
@@ -32,10 +35,19 @@ const ReviewSubSection = ({
   expanded,
   onToggle,
   highlighted = true,
+  unread = true,
+  visible = false,
+  onMarkRead,
 }: ReviewSubSectionProps) => {
   const performedAt = formatReviewCommentDate(markedForReviewAt);
   const expandedProps =
     expanded === undefined ? { defaultExpanded: true } : { expanded };
+
+  useEffect(() => {
+    if (visible && unread && markedForReviewAt && onMarkRead) {
+      onMarkRead();
+    }
+  }, [visible, unread, markedForReviewAt, onMarkRead]);
 
   return (
     <Accordion
@@ -57,7 +69,9 @@ const ReviewSubSection = ({
         expandIcon={<ChevronRight size={18} />}
         className="comments-flyout-panel-subsection-summary"
       >
-        {markedForReviewAt && <UnreadDot testId="subsection-unread-Review" />}
+        {markedForReviewAt && unread && (
+          <UnreadDot testId="subsection-unread-Review" />
+        )}
         <Typography className="comments-flyout-panel-subsection-title">
           Review
         </Typography>
@@ -73,7 +87,7 @@ const ReviewSubSection = ({
             data-testid="ready-for-review-comment"
           >
             <Box className="comments-flyout-panel-comment-meta">
-              <UnreadDot testId="ready-for-review-comment-unread" />
+              {unread && <UnreadDot testId="ready-for-review-comment-unread" />}
               <Typography
                 component="span"
                 className="comments-flyout-panel-comment-author"
