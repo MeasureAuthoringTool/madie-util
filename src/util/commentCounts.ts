@@ -1,4 +1,5 @@
 import { Comment } from "@madie/madie-models";
+import { normalizeUserId } from "./reviewCommentVisibility";
 
 // replies count as comments, so a thread contributes the comment plus its replies
 export const countCommentThread = (comment: Comment): number =>
@@ -12,5 +13,35 @@ export const countComments = (
 ): number =>
   (comments ?? []).reduce(
     (total, comment) => total + countCommentThread(comment),
+    hasReviewNote ? 1 : 0
+  );
+
+export const isCommentUnread = (
+  comment: Comment,
+  currentUserId?: string
+): boolean => {
+  const userId = normalizeUserId(currentUserId);
+  return (
+    comment.content !== null &&
+    (!userId ||
+      !(comment.readByUsers ?? []).some(
+        (reader) => normalizeUserId(reader) === userId
+      ))
+  );
+};
+
+export const countUnreadComments = (
+  comments?: Comment[],
+  currentUserId?: string,
+  hasReviewNote?: boolean
+): number =>
+  (comments ?? []).reduce(
+    (total, comment) =>
+      total +
+      Number(isCommentUnread(comment, currentUserId)) +
+      (comment.replies ?? []).filter((reply) =>
+        isCommentUnread(reply, currentUserId)
+      ).length,
+    // The synthetic review note has no persisted read markers.
     hasReviewNote ? 1 : 0
   );

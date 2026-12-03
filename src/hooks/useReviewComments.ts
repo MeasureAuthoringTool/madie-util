@@ -197,7 +197,11 @@ export default function useReviewComments(
         )
           ? latestComments.map((existing) =>
               isSameComment(existing, comment)
-                ? { ...comment, replies: existing.replies }
+                ? {
+                    ...comment,
+                    readByUsers: existing.readByUsers,
+                    replies: existing.replies,
+                  }
                 : existing
             )
           : null
@@ -219,7 +223,9 @@ export default function useReviewComments(
       saveComments(
         changeReplies(parent, (replies) =>
           replies.map((existing) =>
-            isSameComment(existing, reply) ? reply : existing
+            isSameComment(existing, reply)
+              ? { ...reply, readByUsers: existing.readByUsers }
+              : existing
           )
         )
       ),

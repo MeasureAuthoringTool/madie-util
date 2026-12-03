@@ -1,5 +1,7 @@
 .review-comments-link-button {
+  display: inline-flex;
   align-items: center;
+  gap: 8px;
   cursor: pointer;
   font-size: 16px;
   border-radius: 4px;
@@ -17,6 +19,20 @@
   transition: color 0.13s, background 0.13s;
   outline: none;
   outline-offset: 2px;
+}
+
+.review-comments-unread-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background-color: #c62828;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
 }
 
 .review-comments-link-button:hover {

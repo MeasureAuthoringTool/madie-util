@@ -321,6 +321,35 @@ describe("useReviewComments", () => {
       ]);
     });
 
+    it("preserves newer read markers when editing comments and replies", async () => {
+      const originalReply = reply("r1", "<p>reply</p>");
+      const result = await loadThenServe({
+        ...measureReview,
+        comments: [
+          {
+            ...existing,
+            readByUsers: ["reader"],
+            replies: [{ ...originalReply, readByUsers: ["reader"] }],
+          },
+        ],
+      });
+
+      await act(() =>
+        result.current.updateComment({ ...existing, content: "<p>edited</p>" })
+      );
+      expect(result.current.comments[0].readByUsers).toEqual(["reader"]);
+      mockMeasureApi.getMeasureReview.mockResolvedValue(result.current.review);
+      await act(() =>
+        result.current.updateReply(existing, {
+          ...originalReply,
+          content: "<p>edited reply</p>",
+        })
+      );
+      expect(result.current.comments[0].replies[0].readByUsers).toEqual([
+        "reader",
+      ]);
+    });
+
     it("adds a reply next to replies other users saved meanwhile", async () => {
       const theirReply = reply("r1", "<p>their reply</p>");
       const result = await loadThenServe({
