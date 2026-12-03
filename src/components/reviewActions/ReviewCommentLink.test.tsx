@@ -29,6 +29,23 @@ describe("ReviewCommentLink", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows an unread chip only for a positive unread count", () => {
+    const { rerender } = render(
+      <ReviewCommentLink commentCount={4} unreadCount={2} />
+    );
+    expect(
+      screen.getByTestId("review-comments-unread-count")
+    ).toHaveTextContent("2");
+    expect(
+      screen.getByRole("button", { name: "Comments (4) 2 unread" })
+    ).toBeInTheDocument();
+
+    rerender(<ReviewCommentLink commentCount={4} unreadCount={0} />);
+    expect(
+      screen.queryByTestId("review-comments-unread-count")
+    ).not.toBeInTheDocument();
+  });
+
   it("invokes optional click callback", () => {
     const onClick = jest.fn();
     render(<ReviewCommentLink onClick={onClick} />);

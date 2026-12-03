@@ -7,6 +7,7 @@ import {
 } from "@mui/material";
 import { ChevronRight } from "lucide-react";
 import CommentCountChip from "./CommentCountChip";
+import UnreadDot from "./UnreadDot";
 
 export interface CommentSubSectionProps {
   title: string;
@@ -16,6 +17,7 @@ export interface CommentSubSectionProps {
   onToggle?: (expanded: boolean) => void;
   highlighted?: boolean;
   commentCount?: number; // comments + replies in this sub-section
+  hasUnread?: boolean;
   "data-testid"?: string;
 }
 
@@ -27,6 +29,7 @@ const CommentSubSection = ({
   onToggle,
   highlighted = false,
   commentCount,
+  hasUnread,
   "data-testid": dataTestId,
 }: CommentSubSectionProps) => {
   const expandedProps =
@@ -52,6 +55,7 @@ const CommentSubSection = ({
         expandIcon={<ChevronRight size={18} />}
         className="comments-flyout-panel-subsection-summary"
       >
+        {hasUnread && <UnreadDot testId={`subsection-unread-${title}`} />}
         <Typography className="comments-flyout-panel-subsection-title">
           {title}
         </Typography>
