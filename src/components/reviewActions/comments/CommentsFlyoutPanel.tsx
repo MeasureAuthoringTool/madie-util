@@ -56,6 +56,9 @@ export interface CommentsFlyoutPanelProps {
   onClose: () => void;
   // called each time the panel opens, so the latest comments can be fetched
   onOpen?: () => void;
+  onMarkCommentsRead?: (comments: Comment[]) => Promise<boolean>;
+  reviewNoteUnread?: boolean;
+  onMarkReviewNoteRead?: () => Promise<boolean>;
   entityType: ReviewEntityType;
   sections: CommentSection[];
   activeSection: CommentSectionLocation;
@@ -119,6 +122,9 @@ const CommentsFlyoutPanel = ({
   open,
   onClose,
   onOpen,
+  onMarkCommentsRead,
+  reviewNoteUnread = true,
+  onMarkReviewNoteRead,
   entityType,
   sections,
   activeSection,
@@ -187,14 +193,15 @@ const CommentsFlyoutPanel = ({
 
   // the General > Review note counts as a comment until real General comments exist
   const hasReviewNote = Boolean(markedForReviewAt);
+  const hasUnreadReviewNote = hasReviewNote && reviewNoteUnread;
   const reviewNoteCount = hasReviewNote ? 1 : 0;
   const totalCommentCount = useMemo(
     () => countComments(comments, hasReviewNote),
     [comments, hasReviewNote]
   );
   const totalUnreadCount = useMemo(
-    () => countUnreadComments(comments, currentUserId, hasReviewNote),
-    [comments, currentUserId, hasReviewNote]
+    () => countUnreadComments(comments, currentUserId, hasUnreadReviewNote),
+    [comments, currentUserId, hasUnreadReviewNote]
   );
   const commentCountsByMainSection = useMemo(
     () =>
@@ -212,7 +219,7 @@ const CommentsFlyoutPanel = ({
     countUnreadComments(
       comments.filter((comment) => comment.mainSection === sectionName),
       currentUserId,
-      sectionName === GENERAL_SECTION && hasReviewNote
+      sectionName === GENERAL_SECTION && hasUnreadReviewNote
     ) > 0;
 
   useEffect(() => {
@@ -420,6 +427,14 @@ const CommentsFlyoutPanel = ({
                 entityType={entityType}
                 markedForReviewBy={markedForReviewBy}
                 markedForReviewAt={markedForReviewAt}
+                unread={hasUnreadReviewNote}
+                onMarkRead={onMarkReviewNoteRead}
+                visible={
+                  open &&
+                  expandedSections.includes(GENERAL_SECTION) &&
+                  expandedSubSection?.key ===
+                    subSectionKey(GENERAL_SECTION, "Review")
+                }
                 expanded={
                   expandedSubSection?.key ===
                   subSectionKey(GENERAL_SECTION, "Review")
@@ -524,6 +539,12 @@ const CommentsFlyoutPanel = ({
                             key={comment.id}
                             comment={comment}
                             currentUserId={currentUserId}
+                            visible={
+                              open &&
+                              expandedSections.includes(section.name) &&
+                              expandedSubSection?.key === key
+                            }
+                            onMarkCommentsRead={onMarkCommentsRead}
                             isAuthor={isCurrentUserAuthor}
                             onSaveComment={handleUpdateComment}
                             onDeleteComment={(toDelete) =>

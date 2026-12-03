@@ -6,17 +6,32 @@ import {
   CqlLibraryReview,
   MeasureReview,
   ReviewStatus,
+  Comment,
 } from "@madie/madie-models";
 import useReviewComments from "../../../hooks/useReviewComments";
+import ReviewCommentLink from "../ReviewCommentLink";
+import {
+  countComments,
+  countUnreadComments,
+} from "../../../util/commentCounts";
 
 const mockMeasureApi = {
   getMeasureReview: jest.fn(),
   updateMeasureReview: jest.fn(),
+  markCommentsRead: jest.fn(),
+  isReviewNoteRead: jest.fn().mockResolvedValue(false),
+  markReviewNoteRead: jest.fn().mockResolvedValue(undefined),
 };
 const mockLibraryApi = {
   getCqlLibraryReview: jest.fn(),
   updateCqlLibraryReview: jest.fn(),
+  markCommentsRead: jest.fn(),
+  isReviewNoteRead: jest.fn().mockResolvedValue(false),
+  markReviewNoteRead: jest.fn().mockResolvedValue(undefined),
 };
+jest.mock("../../../hooks/useOktaTokens", () => () => ({
+  getUserName: () => "user1",
+}));
 jest.mock(
   "../../../api/useMeasureReviewServiceApi",
   () => () => mockMeasureApi
@@ -110,6 +125,250 @@ const isHighlighted = (row: Element) =>
   row.classList.contains("comments-flyout-panel-subsection--current");
 
 describe("CommentsFlyoutPanel", () => {
+  it.each(["measure", "library"] as const)(
+    "clears the last unread indicator when the %s General review note is exposed",
+    async (entityType) => {
+      const stamp = "2026-12-02T00:00:00Z";
+      const api = entityType === "measure" ? mockMeasureApi : mockLibraryApi;
+      const get =
+        entityType === "measure"
+          ? mockMeasureApi.getMeasureReview
+          : mockLibraryApi.getCqlLibraryReview;
+      get.mockResolvedValue({
+        id: "review",
+        markedForReviewAt: stamp,
+        comments: [],
+      });
+      api.isReviewNoteRead.mockResolvedValue(false);
+      api.markReviewNoteRead.mockClear();
+      let finish: () => void;
+      api.markReviewNoteRead.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          })
+      );
+      const Discussion = () => {
+        const { review, comments, hasUnreadReviewNote, markReviewNoteRead } =
+          useReviewComments(entityType, "entity");
+        return (
+          <>
+            <ReviewCommentLink
+              commentCount={countComments(
+                comments,
+                Boolean(review?.markedForReviewAt)
+              )}
+              unreadCount={countUnreadComments(
+                comments,
+                "user1",
+                hasUnreadReviewNote
+              )}
+            />
+            <CommentsFlyoutPanel
+              open
+              onClose={jest.fn()}
+              entityType={entityType}
+              sections={sections}
+              activeSection={{
+                activeMainSection: "Details",
+                activeSubSection: "Name, Version & ID",
+              }}
+              currentUserId="user1"
+              comments={comments}
+              markedForReviewAt={review?.markedForReviewAt}
+              reviewNoteUnread={hasUnreadReviewNote}
+              onMarkReviewNoteRead={markReviewNoteRead}
+            />
+          </>
+        );
+      };
+      render(<Discussion />);
+      await waitFor(() =>
+        expect(
+          screen.getByTestId("comments-flyout-unread-count")
+        ).toHaveTextContent("1 unread")
+      );
+      expect(api.markReviewNoteRead).not.toHaveBeenCalled();
+      userEvent.click(screen.getByText("General"));
+      expect(api.markReviewNoteRead).not.toHaveBeenCalled();
+      userEvent.click(
+        screen.getByText("Review", {
+          selector: ".comments-flyout-panel-subsection-title",
+        })
+      );
+      await waitFor(() =>
+        expect(api.markReviewNoteRead).toHaveBeenCalledWith("entity", stamp)
+      );
+      expect(
+        screen.getByTestId("ready-for-review-comment-unread")
+      ).toBeInTheDocument();
+      await act(async () => {
+        finish();
+      });
+      await waitFor(() =>
+        expect(
+          screen.getByTestId("comments-flyout-unread-count")
+        ).toHaveTextContent("0 unread")
+      );
+      expect(
+        screen.queryByTestId("section-unread-General")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("subsection-unread-Review")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("ready-for-review-comment-unread")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("review-comments-unread-count")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByTestId("comments-flyout-total-count")
+      ).toHaveTextContent("Comments (1)");
+      expect(
+        screen.getByTestId("subsection-comment-count-Review")
+      ).toHaveTextContent("1");
+    }
+  );
+
+  it.each(["measure", "library"] as const)(
+    "marks only exposed %s comments read and updates the header and section indicators",
+    async (entityType) => {
+      const parent = {
+        ...commentOn("Details", "Name, Version & ID"),
+        id: "parent",
+        replies: [{ id: "reply", content: "Reply text", authorName: "user2" }],
+      };
+      const hidden = { ...commentOn("CQL Editor", "CQL Editor"), id: "hidden" };
+      const api = entityType === "measure" ? mockMeasureApi : mockLibraryApi;
+      const get =
+        entityType === "measure"
+          ? mockMeasureApi.getMeasureReview
+          : mockLibraryApi.getCqlLibraryReview;
+      get.mockResolvedValue({ id: "review", comments: [parent, hidden] });
+      api.markCommentsRead.mockClear();
+      let finish: () => void;
+      api.markCommentsRead.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          })
+      );
+      const Discussion = () => {
+        const { comments, markCommentsRead } = useReviewComments(
+          entityType,
+          "entity"
+        );
+        return (
+          <>
+            <ReviewCommentLink
+              commentCount={countComments(comments)}
+              unreadCount={countUnreadComments(comments, "user1")}
+            />
+            <CommentsFlyoutPanel
+              open
+              onClose={jest.fn()}
+              entityType={entityType}
+              sections={sections}
+              activeSection={{
+                activeMainSection: "Details",
+                activeSubSection: "Model & Measurement Period",
+              }}
+              currentUserId="user1"
+              comments={comments}
+              onMarkCommentsRead={markCommentsRead}
+            />
+          </>
+        );
+      };
+      render(<Discussion />);
+      await screen.findByTestId("comment-thread-parent");
+      expect(api.markCommentsRead).not.toHaveBeenCalled();
+      expect(
+        screen.getByTestId("comments-flyout-unread-count")
+      ).toHaveTextContent("3 unread");
+      userEvent.click(
+        screen.getByText("Name, Version & ID", {
+          selector: ".comments-flyout-panel-subsection-title",
+        })
+      );
+      await waitFor(() =>
+        expect(api.markCommentsRead).toHaveBeenCalledWith("entity", [
+          "parent",
+          "reply",
+        ])
+      );
+      expect(
+        screen.getByTestId("review-comments-unread-count")
+      ).toHaveTextContent("3");
+      await act(async () => {
+        finish();
+      });
+      await waitFor(() =>
+        expect(
+          screen.getByTestId("comments-flyout-unread-count")
+        ).toHaveTextContent("1 unread")
+      );
+      expect(
+        screen.getByTestId("review-comments-unread-count")
+      ).toHaveTextContent("1");
+      expect(
+        screen.queryByTestId("comment-unread-parent")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("reply-unread-reply")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("section-unread-Details")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("subsection-unread-Name, Version & ID")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByTestId("section-unread-CQL Editor")
+      ).toBeInTheDocument();
+    }
+  );
+
+  it("does not mark collapsed replies read, but marks them when expanded", async () => {
+    const parent: Comment = {
+      ...commentOn("Details", "Name, Version & ID"),
+      id: "parent",
+      replies: [{ id: "reply", content: "reply" }],
+    };
+    const markRead = jest.fn().mockResolvedValue(true);
+    const props = {
+      open: true,
+      onClose: jest.fn(),
+      entityType: "measure" as const,
+      sections,
+      activeSection: {
+        activeMainSection: "Details",
+        activeSubSection: "Name, Version & ID",
+      },
+      comments: [parent],
+      currentUserId: "user1",
+    };
+    const { rerender } = render(<CommentsFlyoutPanel {...props} />);
+    userEvent.click(screen.getByTestId("comment-replies-count-parent"));
+    rerender(<CommentsFlyoutPanel {...props} onMarkCommentsRead={markRead} />);
+    await waitFor(() => expect(markRead).toHaveBeenCalledWith([parent]));
+    markRead.mockClear();
+    userEvent.click(screen.getByTestId("comment-replies-count-parent"));
+    await waitFor(() =>
+      expect(markRead).toHaveBeenCalledWith([parent, parent.replies[0]])
+    );
+    markRead.mockClear();
+    rerender(
+      <CommentsFlyoutPanel
+        {...props}
+        onMarkCommentsRead={markRead}
+        open={false}
+      />
+    );
+    expect(markRead).not.toHaveBeenCalled();
+  });
+
   it.each(["measure", "library"] as const)(
     "cancels deletion, then persists a %s placeholder with replies and can reload the discussion",
     async (entityType) => {

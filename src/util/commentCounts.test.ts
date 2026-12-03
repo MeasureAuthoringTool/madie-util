@@ -3,12 +3,23 @@ import {
   countComments,
   countCommentThread,
   countUnreadComments,
+  isCommentUnread,
 } from "./commentCounts";
 
 const comment = (id: string, replies?: Comment[]): Comment =>
   ({ id, replies } as Comment);
 
 describe("commentCounts", () => {
+  it("honors timestamped read receipts returned by the services", () => {
+    const stored = {
+      id: "c1",
+      content: "Comment",
+      readBy: [{ harpId: " User1 ", readAt: "2026-12-02T00:00:00Z" }],
+    };
+    expect(isCommentUnread(stored, "USER1")).toBe(false);
+    expect(isCommentUnread(stored, "user2")).toBe(true);
+    expect(countUnreadComments([stored], "user1")).toBe(0);
+  });
   it("counts nothing as zero", () => {
     expect(countComments(undefined)).toBe(0);
     expect(countComments([])).toBe(0);
