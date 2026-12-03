@@ -20,7 +20,12 @@ import ReviewSubSection from "./general/ReviewSubSection";
 import CommentSubSection from "./CommentSubSection";
 import CommentCountChip from "./CommentCountChip";
 import CommentThread from "./CommentThread";
-import { countComments, countCommentThread } from "../../../util/commentCounts";
+import {
+  countComments,
+  countCommentThread,
+  countUnreadComments,
+} from "../../../util/commentCounts";
+import UnreadDot from "./UnreadDot";
 import DeleteCommentDialog from "./DeleteCommentDialog";
 import { richTextHasContent, sanitizeRichText } from "../../../util/richText";
 import { normalizeUserId } from "../../../util/reviewCommentVisibility";
@@ -187,6 +192,10 @@ const CommentsFlyoutPanel = ({
     () => countComments(comments, hasReviewNote),
     [comments, hasReviewNote]
   );
+  const totalUnreadCount = useMemo(
+    () => countUnreadComments(comments, currentUserId, hasReviewNote),
+    [comments, currentUserId, hasReviewNote]
+  );
   const commentCountsByMainSection = useMemo(
     () =>
       comments.reduce<Record<string, number>>((counts, comment) => {
@@ -199,6 +208,12 @@ const CommentsFlyoutPanel = ({
   const mainSectionCount = (sectionName: string) =>
     (commentCountsByMainSection[sectionName] ?? 0) +
     (sectionName === GENERAL_SECTION ? reviewNoteCount : 0);
+  const mainSectionHasUnread = (sectionName: string) =>
+    countUnreadComments(
+      comments.filter((comment) => comment.mainSection === sectionName),
+      currentUserId,
+      sectionName === GENERAL_SECTION && hasReviewNote
+    ) > 0;
 
   useEffect(() => {
     setExpandedSections(mainSection ? [mainSection] : []);
@@ -348,14 +363,22 @@ const CommentsFlyoutPanel = ({
         className="comments-flyout-panel"
       >
         <Box className="comments-flyout-panel-header">
-          <Box className="comments-flyout-panel-title-row">
-            <MessageSquare color="#0096f4" size={14} />
+          <Box>
+            <Box className="comments-flyout-panel-title-row">
+              <MessageSquare color="#0096f4" size={14} />
+              <Typography
+                variant="h6"
+                className="comments-flyout-panel-title"
+                data-testid="comments-flyout-total-count"
+              >
+                Comments ({totalCommentCount})
+              </Typography>
+            </Box>
             <Typography
-              variant="h6"
-              className="comments-flyout-panel-title"
-              data-testid="comments-flyout-total-count"
+              className="comments-flyout-panel-unread-count"
+              data-testid="comments-flyout-unread-count"
             >
-              Comments ({totalCommentCount})
+              {totalUnreadCount} unread
             </Typography>
           </Box>
           <IconButton
@@ -381,6 +404,9 @@ const CommentsFlyoutPanel = ({
               expandIcon={<ChevronRight />}
               className="comments-flyout-panel-accordion-summary"
             >
+              {mainSectionHasUnread(GENERAL_SECTION) && (
+                <UnreadDot testId={`section-unread-${GENERAL_SECTION}`} />
+              )}
               <Typography className="comments-flyout-panel-section-title">
                 {GENERAL_SECTION}
               </Typography>
@@ -454,6 +480,9 @@ const CommentsFlyoutPanel = ({
                   expandIcon={<ChevronRight />}
                   className="comments-flyout-panel-accordion-summary"
                 >
+                  {mainSectionHasUnread(section.name) && (
+                    <UnreadDot testId={`section-unread-${section.name}`} />
+                  )}
                   <Typography className="comments-flyout-panel-section-title">
                     {section.name}
                   </Typography>
@@ -473,6 +502,12 @@ const CommentsFlyoutPanel = ({
                         commentCount={countComments(
                           commentsBySubSectionKey[key]
                         )}
+                        hasUnread={
+                          countUnreadComments(
+                            commentsBySubSectionKey[key],
+                            currentUserId
+                          ) > 0
+                        }
                         highlighted={selectedSubSectionKey === key}
                         expanded={expandedSubSection?.key === key}
                         onToggle={(expanded) =>
@@ -488,6 +523,7 @@ const CommentsFlyoutPanel = ({
                           <CommentThread
                             key={comment.id}
                             comment={comment}
+                            currentUserId={currentUserId}
                             isAuthor={isCurrentUserAuthor}
                             onSaveComment={handleUpdateComment}
                             onDeleteComment={(toDelete) =>

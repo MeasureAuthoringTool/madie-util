@@ -11,6 +11,8 @@ import { Button, RichTextEditor } from "@madie/madie-design-system/dist/react";
 import { Comment } from "@madie/madie-models";
 import { formatReviewCommentDate } from "../../../util/reviewReadiness";
 import { richTextHasContent, sanitizeRichText } from "../../../util/richText";
+import { isCommentUnread } from "../../../util/commentCounts";
+import UnreadDot from "./UnreadDot";
 
 export interface CommentEntryProps {
   comment: Comment;
@@ -20,6 +22,7 @@ export interface CommentEntryProps {
   // shows the Reply icon on a top-level comment
   onReply?: (comment: Comment) => void;
   isReply?: boolean;
+  currentUserId?: string;
 }
 
 const CommentEntry = ({
@@ -29,6 +32,7 @@ const CommentEntry = ({
   onDelete,
   onReply,
   isReply = false,
+  currentUserId,
 }: CommentEntryProps) => {
   const kind = isReply ? "reply" : "comment";
   const testId = (part: string) =>
@@ -72,6 +76,9 @@ const CommentEntry = ({
       data-testid={testId("")}
     >
       <Box className="comments-flyout-panel-comment-meta">
+        {isCommentUnread(comment, currentUserId) && (
+          <UnreadDot testId={testId("unread")} />
+        )}
         <Typography
           component="span"
           className="comments-flyout-panel-comment-author"

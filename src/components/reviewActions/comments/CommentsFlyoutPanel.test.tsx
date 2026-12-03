@@ -1436,6 +1436,130 @@ describe("CommentsFlyoutPanel", () => {
         />
       );
 
+    it.each(["measure", "library"] as const)(
+      "shows unread indicators for %s comments and replies independently",
+      (entityType) => {
+        const { rerender } = render(
+          <CommentsFlyoutPanel
+            entityType={entityType}
+            sections={sections}
+            open
+            onClose={jest.fn()}
+            currentUserId="user1"
+            activeSection={{
+              activeMainSection: "Details",
+              activeSubSection: "Name, Version & ID",
+            }}
+            comments={[
+              {
+                ...commentOn("Details", "Name, Version & ID"),
+                id: "read-parent",
+                readByUsers: ["user1"],
+                replies: [
+                  { id: "unread-reply", content: "new" },
+                  { id: "read-reply", content: "old", readByUsers: ["user1"] },
+                ],
+              },
+              {
+                ...commentOn("Details", "Model & Measurement Period"),
+                id: "read-other",
+                readByUsers: ["user1"],
+              },
+              { ...commentOn("CQL Editor", "CQL Editor"), id: "unread-parent" },
+            ]}
+          />
+        );
+
+        expect(
+          screen.getByTestId("comments-flyout-total-count")
+        ).toHaveTextContent("Comments (5)");
+        expect(
+          screen.getByTestId("comments-flyout-unread-count")
+        ).toHaveTextContent("2 unread");
+        expect(
+          screen.getByTestId("section-unread-Details")
+        ).toBeInTheDocument();
+        expect(
+          screen.getByTestId("section-unread-CQL Editor")
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByTestId("section-unread-Test Cases")
+        ).not.toBeInTheDocument();
+        expect(
+          screen.getByTestId("subsection-unread-Name, Version & ID")
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByTestId("subsection-unread-Model & Measurement Period")
+        ).not.toBeInTheDocument();
+        expect(
+          screen.queryByTestId("comment-unread-read-parent")
+        ).not.toBeInTheDocument();
+        expect(
+          screen.getByTestId("reply-unread-unread-reply")
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByTestId("reply-unread-read-reply")
+        ).not.toBeInTheDocument();
+        userEvent.click(
+          screen.getByText("CQL Editor", {
+            selector: ".comments-flyout-panel-section-title",
+          })
+        );
+        userEvent.click(
+          screen.getByText("CQL Editor", {
+            selector: ".comments-flyout-panel-subsection-title",
+          })
+        );
+        expect(
+          screen.getByTestId("comment-unread-unread-parent")
+        ).toBeInTheDocument();
+
+        rerender(
+          <CommentsFlyoutPanel
+            entityType={entityType}
+            sections={sections}
+            open
+            onClose={jest.fn()}
+            currentUserId="user1"
+            activeSection={{
+              activeMainSection: "Details",
+              activeSubSection: "Name, Version & ID",
+            }}
+            comments={[
+              {
+                ...commentOn("Details", "Name, Version & ID"),
+                readByUsers: ["user1"],
+              },
+            ]}
+          />
+        );
+        expect(
+          screen.getByTestId("comments-flyout-unread-count")
+        ).toHaveTextContent("0 unread");
+        expect(
+          screen.queryByTestId("section-unread-Details")
+        ).not.toBeInTheDocument();
+        expect(
+          screen.queryByTestId("subsection-unread-Name, Version & ID")
+        ).not.toBeInTheDocument();
+      }
+    );
+
+    it("shows the unread ready-for-review note in General", () => {
+      renderPanel({ markedForReviewAt: "2026-08-12T09:00:00" });
+      expect(
+        screen.getByTestId("comments-flyout-unread-count")
+      ).toHaveTextContent("1 unread");
+      expect(screen.getByTestId("section-unread-General")).toBeInTheDocument();
+      userEvent.click(screen.getByText("General"));
+      expect(
+        screen.getByTestId("subsection-unread-Review")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId("ready-for-review-comment-unread")
+      ).toBeInTheDocument();
+    });
+
     it("shows zero everywhere when there are no comments", () => {
       renderPanel({ comments: [] });
 

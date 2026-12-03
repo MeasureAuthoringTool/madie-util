@@ -9,6 +9,7 @@ import {
 import { ChevronRight } from "lucide-react";
 import type { CommentSubSectionProps } from "../CommentSubSection";
 import CommentCountChip from "../CommentCountChip";
+import UnreadDot from "../UnreadDot";
 import {
   formatReviewCommentDate,
   getReadyForReviewMessage,
@@ -56,6 +57,7 @@ const ReviewSubSection = ({
         expandIcon={<ChevronRight size={18} />}
         className="comments-flyout-panel-subsection-summary"
       >
+        {markedForReviewAt && <UnreadDot testId="subsection-unread-Review" />}
         <Typography className="comments-flyout-panel-subsection-title">
           Review
         </Typography>
@@ -71,6 +73,7 @@ const ReviewSubSection = ({
             data-testid="ready-for-review-comment"
           >
             <Box className="comments-flyout-panel-comment-meta">
+              <UnreadDot testId="ready-for-review-comment-unread" />
               <Typography
                 component="span"
                 className="comments-flyout-panel-comment-author"

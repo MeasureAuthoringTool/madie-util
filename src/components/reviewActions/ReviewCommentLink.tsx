@@ -6,6 +6,7 @@ interface ReviewCommentLinkProps {
   style?: React.CSSProperties;
   dataTestId?: string;
   commentCount?: number; // total comments + replies
+  unreadCount?: number;
 }
 
 const ReviewCommentLink = ({
@@ -13,6 +14,7 @@ const ReviewCommentLink = ({
   style,
   dataTestId = "review-comments-link",
   commentCount,
+  unreadCount,
 }: ReviewCommentLinkProps) => {
   const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     // Story scope: link is visible but does not perform a comments action yet.
@@ -29,6 +31,15 @@ const ReviewCommentLink = ({
       onClick={handleClick}
     >
       {commentCount === undefined ? "Comments" : `Comments (${commentCount})`}
+      {unreadCount > 0 && (
+        <span
+          className="review-comments-unread-chip"
+          aria-label={`${unreadCount} unread`}
+          data-testid="review-comments-unread-count"
+        >
+          {unreadCount}
+        </span>
+      )}
     </button>
   );
 };
