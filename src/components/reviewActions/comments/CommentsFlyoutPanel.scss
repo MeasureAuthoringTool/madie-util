@@ -275,6 +275,23 @@
     flex-wrap: wrap;
   }
 
+  .comments-flyout-panel-comment-selection {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .comments-flyout-panel-comment--selectable {
+    cursor: pointer;
+
+    &:focus-visible,
+    .comments-flyout-panel-comment-selection:focus-visible {
+      outline: 2px solid #0073c4;
+      outline-offset: 2px;
+    }
+  }
+
   .comments-flyout-panel-comment-author {
     font-family: Rubik, sans-serif;
     font-size: 14px;

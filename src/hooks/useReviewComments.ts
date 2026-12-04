@@ -13,7 +13,7 @@ export const REVIEW_LOAD_ERROR =
   "Error loading review information. Please try again.";
 export const COMMENT_SAVE_ERROR = "Error updating comments. Please try again.";
 export const COMMENT_READ_ERROR =
-  "Error marking comments as read. Please close and reopen the section to try again.";
+  "Error marking comments as read. Please click the comment or reply again to try again.";
 export const COMMENT_NOT_FOUND_ERROR =
   "This comment has been deleted, so the change was not saved.";
 
