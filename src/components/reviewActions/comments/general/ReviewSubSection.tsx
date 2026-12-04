@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React from "react";
 import {
   Accordion,
   AccordionDetails,
@@ -24,8 +24,10 @@ export interface ReviewSubSectionProps {
   onToggle?: CommentSubSectionProps["onToggle"];
   highlighted?: boolean;
   unread?: boolean;
-  visible?: boolean;
-  onMarkRead?: () => Promise<boolean>;
+  onSelectNote?: () => void;
+  commentCount?: number;
+  hasUnreadComments?: boolean;
+  children?: React.ReactNode;
 }
 
 const ReviewSubSection = ({
@@ -36,18 +38,14 @@ const ReviewSubSection = ({
   onToggle,
   highlighted = true,
   unread = true,
-  visible = false,
-  onMarkRead,
+  onSelectNote,
+  commentCount = markedForReviewAt ? 1 : 0,
+  hasUnreadComments = false,
+  children,
 }: ReviewSubSectionProps) => {
   const performedAt = formatReviewCommentDate(markedForReviewAt);
   const expandedProps =
     expanded === undefined ? { defaultExpanded: true } : { expanded };
-
-  useEffect(() => {
-    if (visible && unread && markedForReviewAt && onMarkRead) {
-      onMarkRead();
-    }
-  }, [visible, unread, markedForReviewAt, onMarkRead]);
 
   return (
     <Accordion
@@ -69,22 +67,39 @@ const ReviewSubSection = ({
         expandIcon={<ChevronRight size={18} />}
         className="comments-flyout-panel-subsection-summary"
       >
-        {markedForReviewAt && unread && (
+        {((markedForReviewAt && unread) || hasUnreadComments) && (
           <UnreadDot testId="subsection-unread-Review" />
         )}
         <Typography className="comments-flyout-panel-subsection-title">
           Review
         </Typography>
         <CommentCountChip
-          label={markedForReviewAt ? 1 : 0}
+          label={commentCount}
           data-testid="subsection-comment-count-Review"
         />
       </AccordionSummary>
       <AccordionDetails className="comments-flyout-panel-subsection-details">
         {markedForReviewAt && (
           <Box
-            className="comments-flyout-panel-comment"
+            className={`comments-flyout-panel-comment${
+              onSelectNote ? " comments-flyout-panel-comment--selectable" : ""
+            }`}
             data-testid="ready-for-review-comment"
+            role={onSelectNote ? "button" : undefined}
+            tabIndex={onSelectNote ? 0 : undefined}
+            aria-label={
+              onSelectNote ? "View Ready for Review comment" : undefined
+            }
+            onClick={onSelectNote}
+            onKeyDown={(event) => {
+              if (
+                onSelectNote &&
+                (event.key === "Enter" || event.key === " ")
+              ) {
+                event.preventDefault();
+                onSelectNote();
+              }
+            }}
           >
             <Box className="comments-flyout-panel-comment-meta">
               {unread && <UnreadDot testId="ready-for-review-comment-unread" />}
@@ -118,6 +133,7 @@ const ReviewSubSection = ({
             </Typography>
           </Box>
         )}
+        {children}
       </AccordionDetails>
     </Accordion>
   );

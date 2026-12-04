@@ -23,6 +23,7 @@ export interface CommentEntryProps {
   onReply?: (comment: Comment) => void;
   isReply?: boolean;
   currentUserId?: string;
+  onSelect?: (comment: Comment) => void;
 }
 
 const CommentEntry = ({
@@ -33,6 +34,7 @@ const CommentEntry = ({
   onReply,
   isReply = false,
   currentUserId,
+  onSelect,
 }: CommentEntryProps) => {
   const kind = isReply ? "reply" : "comment";
   const testId = (part: string) =>
@@ -44,6 +46,7 @@ const CommentEntry = ({
   const [actionsOpen, setActionsOpen] = useState(false);
   const [draftContent, setDraftContent] = useState(comment.content ?? "");
   const editing = isEditing && !isDeleted;
+  const selectable = Boolean(onSelect) && !editing && !isDeleted;
 
   const startEditing = () => {
     setDraftContent(comment.content ?? "");
@@ -72,41 +75,73 @@ const CommentEntry = ({
         isReply ? " comments-flyout-panel-comment--reply" : ""
       }${editing ? " comments-flyout-panel-comment--editing" : ""}${
         isDeleted ? " comments-flyout-panel-comment--deleted" : ""
-      }`}
+      }${selectable ? " comments-flyout-panel-comment--selectable" : ""}`}
       data-testid={testId("")}
+      onClick={(event) => {
+        if (
+          selectable &&
+          event.target instanceof Element &&
+          !event.target.closest(
+            "a, button, input, textarea, [contenteditable], .comments-flyout-panel-comment-toolbar, .comments-flyout-panel-comment-editor"
+          )
+        ) {
+          onSelect(comment);
+        }
+      }}
     >
       <Box className="comments-flyout-panel-comment-meta">
-        {isCommentUnread(comment, currentUserId) && (
-          <UnreadDot testId={testId("unread")} />
-        )}
-        <Typography
-          component="span"
-          className="comments-flyout-panel-comment-author"
+        <Box
+          className="comments-flyout-panel-comment-selection"
+          role={selectable ? "button" : undefined}
+          tabIndex={selectable ? 0 : undefined}
+          aria-label={
+            selectable
+              ? `View ${kind} by ${comment.authorName || comment.harpId}`
+              : undefined
+          }
+          onKeyDown={(event) => {
+            if (
+              selectable &&
+              event.target === event.currentTarget &&
+              (event.key === "Enter" || event.key === " ")
+            ) {
+              event.preventDefault();
+              onSelect(comment);
+            }
+          }}
         >
-          {comment.authorName || comment.harpId}
-        </Typography>
-        <Typography
-          component="span"
-          className="comments-flyout-panel-comment-separator"
-          aria-hidden="true"
-        >
-          &middot;
-        </Typography>
-        <Typography
-          component="span"
-          className="comments-flyout-panel-comment-date"
-        >
-          {formatReviewCommentDate(comment.createdAt)}
-        </Typography>
-        {comment.edited && !isDeleted && (
+          {isCommentUnread(comment, currentUserId) && (
+            <UnreadDot testId={testId("unread")} />
+          )}
           <Typography
             component="span"
-            className="comments-flyout-panel-comment-edited"
-            data-testid={testId("edited")}
+            className="comments-flyout-panel-comment-author"
           >
-            (edited)
+            {comment.authorName || comment.harpId}
           </Typography>
-        )}
+          <Typography
+            component="span"
+            className="comments-flyout-panel-comment-separator"
+            aria-hidden="true"
+          >
+            &middot;
+          </Typography>
+          <Typography
+            component="span"
+            className="comments-flyout-panel-comment-date"
+          >
+            {formatReviewCommentDate(comment.createdAt)}
+          </Typography>
+          {comment.edited && !isDeleted && (
+            <Typography
+              component="span"
+              className="comments-flyout-panel-comment-edited"
+              data-testid={testId("edited")}
+            >
+              (edited)
+            </Typography>
+          )}
+        </Box>
 
         {!editing && (showReply || showActions) && (
           <Box className="comments-flyout-panel-comment-toolbar">
