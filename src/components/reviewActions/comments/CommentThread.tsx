@@ -9,6 +9,8 @@ import { richTextHasContent, sanitizeRichText } from "../../../util/richText";
 export interface CommentThreadProps {
   comment: Comment;
   isAuthor: (comment: Comment) => boolean;
+  currentUserId?: string;
+  onSelect?: (comment: Comment) => void;
   onSaveComment?: (comment: Comment, content: string) => void;
   onDeleteComment?: (comment: Comment) => void;
   onAddReply?: (
@@ -22,6 +24,8 @@ export interface CommentThreadProps {
 const CommentThread = ({
   comment,
   isAuthor,
+  currentUserId,
+  onSelect,
   onSaveComment,
   onDeleteComment,
   onAddReply,
@@ -66,6 +70,8 @@ const CommentThread = ({
     >
       <CommentEntry
         comment={comment}
+        currentUserId={currentUserId}
+        onSelect={onSelect}
         canEdit={isAuthor(comment)}
         onSave={onSaveComment}
         onDelete={onDeleteComment}
@@ -95,6 +101,8 @@ const CommentThread = ({
               <CommentEntry
                 key={reply.id}
                 comment={reply}
+                currentUserId={currentUserId}
+                onSelect={onSelect}
                 isReply
                 canEdit={isAuthor(reply)}
                 onSave={(edited, content) =>

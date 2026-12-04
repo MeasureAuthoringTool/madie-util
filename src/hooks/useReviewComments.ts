@@ -3,12 +3,17 @@ import { Comment, CqlLibraryReview, MeasureReview } from "@madie/madie-models";
 import useMeasureReviewServiceApi from "../api/useMeasureReviewServiceApi";
 import useCqlLibraryReviewServiceApi from "../api/useCqlLibraryReviewServiceApi";
 import { REVIEW_SAVED_EVENTS, ReviewEntityType } from "../util/reviewReadiness";
+import useOktaTokens from "./useOktaTokens";
+import { isCommentUnread } from "../util/commentCounts";
+import { normalizeUserId } from "../util/reviewCommentVisibility";
 
 export type EntityReview = MeasureReview | CqlLibraryReview;
 
 export const REVIEW_LOAD_ERROR =
   "Error loading review information. Please try again.";
 export const COMMENT_SAVE_ERROR = "Error updating comments. Please try again.";
+export const COMMENT_READ_ERROR =
+  "Error marking comments as read. Please click the comment or reply again to try again.";
 export const COMMENT_NOT_FOUND_ERROR =
   "This comment has been deleted, so the change was not saved.";
 
@@ -25,6 +30,9 @@ export interface ReviewComments {
   updateReply: (parent: Comment, reply: Comment) => Promise<boolean>;
   deleteReply: (parent: Comment, reply: Comment) => Promise<boolean>;
   reloadReview: () => Promise<void>;
+  markCommentsRead: (comments: Comment[]) => Promise<boolean>;
+  hasUnreadReviewNote: boolean;
+  markReviewNoteRead: () => Promise<boolean>;
 }
 
 type CommentChange = (latestComments: Comment[]) => Comment[] | null;
@@ -46,6 +54,8 @@ export default function useReviewComments(
   entityId: string | undefined,
   onError?: (message: string) => void
 ): ReviewComments {
+  const { getUserName } = useOktaTokens();
+  const currentUserId = normalizeUserId(getUserName());
   const measureReviewApi = useRef(useMeasureReviewServiceApi()).current;
   const libraryReviewApi = useRef(useCqlLibraryReviewServiceApi()).current;
   const onErrorRef = useRef(onError);
@@ -70,6 +80,12 @@ export default function useReviewComments(
     () =>
       entityType === "library"
         ? {
+            isReviewNoteRead: (id: string, stamp: string) =>
+              libraryReviewApi.isReviewNoteRead(id, stamp),
+            markReviewNoteRead: (id: string, stamp: string) =>
+              libraryReviewApi.markReviewNoteRead(id, stamp),
+            markRead: (id: string, ids: string[]) =>
+              libraryReviewApi.markCommentsRead(id, ids),
             get: (id: string): Promise<EntityReview | null> =>
               libraryReviewApi.getCqlLibraryReview(id),
             update: (
@@ -82,6 +98,12 @@ export default function useReviewComments(
               ),
           }
         : {
+            isReviewNoteRead: (id: string, stamp: string) =>
+              measureReviewApi.isReviewNoteRead(id, stamp),
+            markReviewNoteRead: (id: string, stamp: string) =>
+              measureReviewApi.markReviewNoteRead(id, stamp),
+            markRead: (id: string, ids: string[]) =>
+              measureReviewApi.markCommentsRead(id, ids),
             get: (id: string): Promise<EntityReview | null> =>
               measureReviewApi.getMeasureReview(id),
             update: (
@@ -94,6 +116,149 @@ export default function useReviewComments(
               ),
           },
     [entityType, measureReviewApi, libraryReviewApi]
+  );
+
+  const readContext = useMemo(
+    () => ({
+      entityType,
+      entityId,
+      currentUserId,
+      pending: new Set<string>(),
+      notePending: new Set<string>(),
+    }),
+    [entityType, entityId, currentUserId]
+  );
+  const currentReadContext = useRef(readContext);
+  currentReadContext.current = readContext;
+
+  const noteStamp = review?.markedForReviewAt;
+  const currentNoteStamp = useRef(noteStamp);
+  currentNoteStamp.current = noteStamp;
+  const [noteReadState, setNoteReadState] = useState<{
+    context: typeof readContext;
+    stamp: string;
+    read: boolean;
+  } | null>(null);
+  const noteChangeCount = useRef(0);
+  const hasUnreadReviewNote =
+    Boolean(noteStamp) &&
+    !(
+      noteReadState?.context === readContext &&
+      noteReadState?.stamp === noteStamp &&
+      noteReadState?.read
+    );
+
+  useEffect(() => {
+    if (!entityId || !noteStamp || !currentUserId) {
+      return;
+    }
+    let current = true;
+    const changeAtStart = noteChangeCount.current;
+    reviewApi
+      .isReviewNoteRead(entityId, noteStamp)
+      .then((read) => {
+        if (current && noteChangeCount.current === changeAtStart) {
+          setNoteReadState({ context: readContext, stamp: noteStamp, read });
+        }
+      })
+      .catch(() => {
+        if (current) onErrorRef.current?.(REVIEW_LOAD_ERROR);
+      });
+    return () => {
+      current = false;
+    };
+  }, [entityId, noteStamp, currentUserId, readContext, reviewApi]);
+
+  const markReviewNoteRead = useCallback(async (): Promise<boolean> => {
+    if (
+      !entityId ||
+      !noteStamp ||
+      !currentUserId ||
+      readContext.notePending.has(noteStamp)
+    ) {
+      return false;
+    }
+    readContext.notePending.add(noteStamp);
+    try {
+      await reviewApi.markReviewNoteRead(entityId, noteStamp);
+      if (
+        isMounted.current &&
+        currentReadContext.current === readContext &&
+        currentNoteStamp.current === noteStamp
+      ) {
+        noteChangeCount.current += 1;
+        setNoteReadState({
+          context: readContext,
+          stamp: noteStamp,
+          read: true,
+        });
+      }
+      return true;
+    } catch {
+      if (
+        isMounted.current &&
+        currentReadContext.current === readContext &&
+        currentNoteStamp.current === noteStamp
+      ) {
+        onErrorRef.current?.(COMMENT_READ_ERROR);
+      }
+      return false;
+    } finally {
+      readContext.notePending.delete(noteStamp);
+    }
+  }, [entityId, noteStamp, currentUserId, readContext, reviewApi]);
+
+  const markCommentsRead = useCallback(
+    async (visibleComments: Comment[]): Promise<boolean> => {
+      if (!entityId || !currentUserId) {
+        return false;
+      }
+      const ids = [
+        ...new Set(
+          visibleComments
+            .filter(
+              (comment) => comment.id && isCommentUnread(comment, currentUserId)
+            )
+            .map((comment) => comment.id)
+        ),
+      ].filter((id) => !readContext.pending.has(id));
+      if (!ids.length) {
+        return true;
+      }
+      ids.forEach((id) => readContext.pending.add(id));
+      try {
+        await reviewApi.markRead(entityId, ids);
+        if (isMounted.current && currentReadContext.current === readContext) {
+          reviewChangeCount.current += 1;
+          const markRead = (comment: Comment): Comment =>
+            ids.includes(comment.id) && isCommentUnread(comment, currentUserId)
+              ? {
+                  ...comment,
+                  readByUsers: [...(comment.readByUsers ?? []), currentUserId],
+                }
+              : comment;
+          setReview(
+            (latest) =>
+              latest && {
+                ...latest,
+                comments: (latest.comments ?? []).map((comment) => ({
+                  ...markRead(comment),
+                  replies: comment.replies?.map(markRead),
+                })),
+              }
+          );
+        }
+        return true;
+      } catch {
+        if (isMounted.current && currentReadContext.current === readContext) {
+          onErrorRef.current?.(COMMENT_READ_ERROR);
+        }
+        return false;
+      } finally {
+        ids.forEach((id) => readContext.pending.delete(id));
+      }
+    },
+    [entityId, currentUserId, readContext, reviewApi]
   );
 
   useEffect(() => {
@@ -187,6 +352,9 @@ export default function useReviewComments(
     review,
     comments,
     reloadReview,
+    markCommentsRead,
+    hasUnreadReviewNote,
+    markReviewNoteRead,
     addComment: (comment) =>
       saveComments((latestComments) => [...latestComments, comment]),
     updateComment: (comment) =>
@@ -197,7 +365,11 @@ export default function useReviewComments(
         )
           ? latestComments.map((existing) =>
               isSameComment(existing, comment)
-                ? { ...comment, replies: existing.replies }
+                ? {
+                    ...comment,
+                    readByUsers: existing.readByUsers,
+                    replies: existing.replies,
+                  }
                 : existing
             )
           : null
@@ -219,7 +391,9 @@ export default function useReviewComments(
       saveComments(
         changeReplies(parent, (replies) =>
           replies.map((existing) =>
-            isSameComment(existing, reply) ? reply : existing
+            isSameComment(existing, reply)
+              ? { ...reply, readByUsers: existing.readByUsers }
+              : existing
           )
         )
       ),

@@ -50,6 +50,38 @@ describe("CqlLibraryReviewServiceApi", () => {
     expect(result).toEqual(review);
   });
 
+  it("posts exposed IDs to the authenticated library read endpoint", async () => {
+    mockedAxios.post.mockResolvedValueOnce({});
+    await api.markCommentsRead("library-1", ["comment", "reply"]);
+    expect(mockedAxios.post).toHaveBeenCalledWith(
+      `${mockBaseUrl}/cql-libraries/library-1/review/comments/read`,
+      ["comment", "reply"],
+      { headers: { Authorization: `Bearer ${mockToken}` } }
+    );
+  });
+
+  it("loads and persists the generated library note receipt for a specific Ready event", async () => {
+    const markedForReviewAt = "2026-12-02T00:00:00Z";
+    mockedAxios.get.mockResolvedValueOnce({ data: true });
+    expect(await api.isReviewNoteRead("library-1", markedForReviewAt)).toBe(
+      true
+    );
+    await api.markReviewNoteRead("library-1", markedForReviewAt);
+    const config = {
+      params: { markedForReviewAt },
+      headers: { Authorization: `Bearer ${mockToken}` },
+    };
+    expect(mockedAxios.get).toHaveBeenCalledWith(
+      `${mockBaseUrl}/cql-libraries/library-1/review/ready-note/read`,
+      config
+    );
+    expect(mockedAxios.post).toHaveBeenCalledWith(
+      `${mockBaseUrl}/cql-libraries/library-1/review/ready-note/read`,
+      null,
+      config
+    );
+  });
+
   it("updates a cql library review", async () => {
     mockedAxios.put.mockResolvedValueOnce({ data: review });
 

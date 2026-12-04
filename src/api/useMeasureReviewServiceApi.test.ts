@@ -50,6 +50,38 @@ describe("MeasureReviewServiceApi", () => {
     expect(result).toEqual(review);
   });
 
+  it("posts only exposed IDs to the authenticated read endpoint", async () => {
+    mockedAxios.post.mockResolvedValueOnce({});
+    await api.markCommentsRead("measure-1", ["comment", "reply"]);
+    expect(mockedAxios.post).toHaveBeenCalledWith(
+      `${mockBaseUrl}/measures/measure-1/review/comments/read`,
+      ["comment", "reply"],
+      { headers: { Authorization: `Bearer ${mockToken}` } }
+    );
+  });
+
+  it("loads and persists the generated note receipt for a specific Ready event", async () => {
+    const markedForReviewAt = "2026-12-02T00:00:00Z";
+    mockedAxios.get.mockResolvedValueOnce({ data: true });
+    expect(await api.isReviewNoteRead("measure-1", markedForReviewAt)).toBe(
+      true
+    );
+    await api.markReviewNoteRead("measure-1", markedForReviewAt);
+    const config = {
+      params: { markedForReviewAt },
+      headers: { Authorization: `Bearer ${mockToken}` },
+    };
+    expect(mockedAxios.get).toHaveBeenCalledWith(
+      `${mockBaseUrl}/measures/measure-1/review/ready-note/read`,
+      config
+    );
+    expect(mockedAxios.post).toHaveBeenCalledWith(
+      `${mockBaseUrl}/measures/measure-1/review/ready-note/read`,
+      null,
+      config
+    );
+  });
+
   it("updates a measure review", async () => {
     mockedAxios.put.mockResolvedValueOnce({ data: review });
 
