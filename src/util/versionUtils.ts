@@ -50,3 +50,78 @@ export const validateNewVersion = <T extends { id?: string; version?: string }>(
 
   return "";
 };
+
+export const NEW_DRAFT_VERSION_REQUIRED_ERROR =
+  "New Draft Version # is required.";
+export const NEW_DRAFT_VERSION_FORMAT_ERROR =
+  "New Draft Version # must be in the format #.#.###";
+export const NEW_DRAFT_VERSION_LOWER_ERROR =
+  "New Draft Version # must be lower than existing version number";
+
+export const INTENDED_FINAL_VERSION_REQUIRED_ERROR =
+  "Intended Final Version # is required.";
+export const INTENDED_FINAL_VERSION_FORMAT_ERROR =
+  "Intended Final Version # must be in the format #.#.###";
+export const NEW_DRAFT_LOWER_THAN_INTENDED_FINAL_ERROR =
+  "New Draft Version # must be lower than the Intended Final Version #";
+
+export const isVersionAlreadyUsed = <
+  T extends { id?: string; version?: string }
+>(
+  value: string,
+  selected: T | null | undefined,
+  setVersions: T[]
+): boolean =>
+  (setVersions ?? []).some(
+    (item) => item?.id !== selected?.id && item?.version === value
+  );
+
+export const validateNewDraftVersion = <
+  T extends { id?: string; version?: string }
+>(
+  value: string,
+  selected: T | null | undefined,
+  setVersions: T[],
+  duplicateError: string
+): string => {
+  if (!value) {
+    return NEW_DRAFT_VERSION_REQUIRED_ERROR;
+  }
+  if (!selected || !VERSION_FORMAT.test(value)) {
+    return NEW_DRAFT_VERSION_FORMAT_ERROR;
+  }
+  if (compareVersions(value, selected.version) >= 0) {
+    return NEW_DRAFT_VERSION_LOWER_ERROR;
+  }
+  if (isVersionAlreadyUsed(value, selected, setVersions)) {
+    return duplicateError;
+  }
+  return "";
+};
+
+export const validateIntendedFinalVersion = <
+  T extends { id?: string; version?: string }
+>(
+  value: string,
+  newDraftVersion: string,
+  selected: T | null | undefined,
+  setVersions: T[],
+  duplicateError: string
+): string => {
+  if (!value) {
+    return INTENDED_FINAL_VERSION_REQUIRED_ERROR;
+  }
+  if (!VERSION_FORMAT.test(value)) {
+    return INTENDED_FINAL_VERSION_FORMAT_ERROR;
+  }
+  if (isVersionAlreadyUsed(value, selected, setVersions)) {
+    return duplicateError;
+  }
+  if (
+    VERSION_FORMAT.test(newDraftVersion ?? "") &&
+    compareVersions(newDraftVersion, value) >= 0
+  ) {
+    return NEW_DRAFT_LOWER_THAN_INTENDED_FINAL_ERROR;
+  }
+  return "";
+};

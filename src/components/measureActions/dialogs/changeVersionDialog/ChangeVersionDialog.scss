@@ -9,7 +9,7 @@
   color: #333;
 
   .selected-measure {
-    border: 1px solid #dddddd;
+    border: 1px solid #c4c4c4;
     background-color: #f7f7f7;
     border-radius: 4px;
     padding: 16px;
@@ -71,11 +71,42 @@
     .new-version {
       min-width: 0;
     }
+
+    &.version-change-criteria .current-version {
+      grid-column: 1 / -1;
+
+      .current-version-value {
+        margin-top: 12px;
+      }
+    }
+  }
+
+  .version-change-summary {
+    margin-top: 24px;
+    padding: 16px;
+    border: 1px solid #7e9ac1;
+    border-radius: 4px;
+    background-color: #edf4fe;
+    font-size: 14px;
+    line-height: 20px;
+
+    ul {
+      margin: 0;
+      padding-left: 20px;
+
+      li {
+        list-style: disc;
+
+        & + li {
+          margin-top: 8px;
+        }
+      }
+    }
   }
 
   .measure-versions {
     margin-top: 24px;
-    border: 1px solid #dddddd;
+    border: 1px solid #c4c4c4;
     border-radius: 4px;
 
     .measure-versions-toggle {
