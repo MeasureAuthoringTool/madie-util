@@ -372,7 +372,7 @@ export class CqlLibraryServiceApi {
     draftVersion: string
   ): Promise<CqlLibrary> {
     const response = await axios.put<CqlLibrary>(
-      `${this.baseUrl}/cql-libraries/${id}/change-version`,
+      `${this.baseUrl}/cql-libraries/${id}/correct-version`,
       {},
       {
         headers: {

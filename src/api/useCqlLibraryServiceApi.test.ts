@@ -590,7 +590,7 @@ describe("useCqlLibraryServiceApi", () => {
     );
 
     expect(mockedAxios.put).toHaveBeenCalledWith(
-      `${mockBaseUrl}/cql-libraries/lib1/change-version`,
+      `${mockBaseUrl}/cql-libraries/lib1/correct-version`,
       {},
       {
         headers: {

@@ -705,7 +705,7 @@ export class MeasureServiceApi {
     draftVersion: string
   ): Promise<Measure> {
     const response = await axios.put<Measure>(
-      `${this.baseUrl}/measures/${id}/change-version`,
+      `${this.baseUrl}/measures/${id}/correct-version`,
       {},
       {
         headers: {
