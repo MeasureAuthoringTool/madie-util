@@ -1,18 +1,16 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Box } from "@mui/material";
 import { Button, RichTextEditor } from "@madie/madie-design-system/dist/react";
 import { Comment } from "@madie/madie-models";
 import CommentEntry from "./CommentEntry";
 import CommentCountChip from "./CommentCountChip";
 import { richTextHasContent, sanitizeRichText } from "../../../util/richText";
-import { isCommentUnread } from "../../../util/commentCounts";
 
 export interface CommentThreadProps {
   comment: Comment;
   isAuthor: (comment: Comment) => boolean;
   currentUserId?: string;
-  visible?: boolean;
-  onMarkCommentsRead?: (comments: Comment[]) => Promise<boolean>;
+  onSelect?: (comment: Comment) => void;
   onSaveComment?: (comment: Comment, content: string) => void;
   onDeleteComment?: (comment: Comment) => void;
   onAddReply?: (
@@ -27,8 +25,7 @@ const CommentThread = ({
   comment,
   isAuthor,
   currentUserId,
-  visible = false,
-  onMarkCommentsRead,
+  onSelect,
   onSaveComment,
   onDeleteComment,
   onAddReply,
@@ -47,25 +44,6 @@ const CommentThread = ({
       ),
     [comment.replies]
   );
-
-  useEffect(() => {
-    if (!visible || !currentUserId || !onMarkCommentsRead) {
-      return;
-    }
-    const unread = [comment, ...(repliesExpanded ? replies : [])].filter(
-      (entry) => entry.id && isCommentUnread(entry, currentUserId)
-    );
-    if (unread.length) {
-      onMarkCommentsRead(unread);
-    }
-  }, [
-    visible,
-    currentUserId,
-    onMarkCommentsRead,
-    comment,
-    replies,
-    repliesExpanded,
-  ]);
 
   const closeReply = () => {
     setDraftReply("");
@@ -93,6 +71,7 @@ const CommentThread = ({
       <CommentEntry
         comment={comment}
         currentUserId={currentUserId}
+        onSelect={onSelect}
         canEdit={isAuthor(comment)}
         onSave={onSaveComment}
         onDelete={onDeleteComment}
@@ -123,6 +102,7 @@ const CommentThread = ({
                 key={reply.id}
                 comment={reply}
                 currentUserId={currentUserId}
+                onSelect={onSelect}
                 isReply
                 canEdit={isAuthor(reply)}
                 onSave={(edited, content) =>
