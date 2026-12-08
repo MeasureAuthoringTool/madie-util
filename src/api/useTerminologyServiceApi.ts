@@ -149,6 +149,31 @@ export interface CodeSystemJobState {
   completedAt?: string;
 }
 
+/* eslint-disable no-unused-vars -- Public enum consumed by madie-admin. */
+export enum FailedCodeSystemStatus {
+  FAILED = "FAILED",
+  SKIPPED = "SKIPPED",
+}
+/* eslint-enable no-unused-vars */
+
+// A code system that failed, or was skipped, during a code system update job run.
+export interface FailedCodeSystem {
+  fullUrl?: string;
+  version?: string;
+  status: FailedCodeSystemStatus;
+  message?: string;
+}
+
+// One finished code system update job run, with every code system that failed
+// or was skipped during it. codeSystems is empty when none did.
+export interface FailedCodeSystemRun {
+  jobId: string;
+  startedAt: string;
+  completedAt?: string;
+  status: CodeSystemJobStatus;
+  codeSystems: FailedCodeSystem[];
+}
+
 export interface ValueSetSearchCriteriaValueSetParam {
   oid?: string;
   url?: string;
@@ -941,6 +966,41 @@ export class TerminologyServiceApi {
     );
     // 204 (no job has run yet) has an empty body
     return response.data || undefined;
+  }
+
+  // The failed and skipped code systems of the most recent finished code system
+  // update job runs, newest run first. numberOfRuns caps how many runs are
+  // returned, and therefore how many worksheets the report has.
+  async getFailedCodeSystemRuns(
+    numberOfRuns = 4,
+    signal?: AbortSignal
+  ): Promise<FailedCodeSystemRun[]> {
+    try {
+      const response = await axios.get<FailedCodeSystemRun[]>(
+        `${this.baseUrl}/terminology/admin/code-system-job-failures`,
+        {
+          headers: {
+            Authorization: `Bearer ${this.getAccessToken()}`,
+          },
+          params: { runs: numberOfRuns },
+          signal,
+        }
+      );
+      return response.data ?? [];
+    } catch (err) {
+      // Let an aborted request surface as-is, so callers can tell a cancelled
+      // report apart from a real failure.
+      if (
+        err instanceof Error &&
+        (err.name === "CanceledError" || err.name === "AbortError")
+      ) {
+        throw err;
+      }
+      console.error("Unable to retrieve the failed code systems", err);
+      throw new Error(
+        "Unable to retrieve the failed code systems for recent update job runs."
+      );
+    }
   }
 
   async exportCodeSystems(

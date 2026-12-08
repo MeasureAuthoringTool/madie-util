@@ -1,6 +1,7 @@
 import useTerminologyServiceApi, {
   CodeSystemJobStatus,
   CustomCqlCode,
+  FailedCodeSystemStatus,
   TerminologyServiceApi,
 } from "./useTerminologyServiceApi";
 import { ServiceConfig, ServiceContext } from "./ServiceContext";
@@ -638,6 +639,82 @@ describe("useTerminologyServiceApi", () => {
 
         await expect(api.getCodeSystemJobStatus()).rejects.toThrow("fail");
       });
+    });
+
+    describe("getFailedCodeSystemRuns", () => {
+      const run = {
+        jobId: "job-1",
+        startedAt: "2026-11-10T02:00:00Z",
+        completedAt: "2026-11-10T02:05:00Z",
+        status: CodeSystemJobStatus.COMPLETED_WITH_FAILURES,
+        codeSystems: [
+          {
+            fullUrl: "http://loinc.org",
+            version: "2.78",
+            status: FailedCodeSystemStatus.FAILED,
+            message: "save blew up",
+          },
+        ],
+      };
+
+      it("requests the four most recent runs by default", async () => {
+        mockedAxios.get.mockResolvedValueOnce({ status: 200, data: [run] });
+
+        const result = await api.getFailedCodeSystemRuns();
+
+        expect(mockedAxios.get).toHaveBeenCalledWith(
+          `${baseUrl}/terminology/admin/code-system-job-failures`,
+          {
+            headers: {
+              Authorization: `Bearer ${getAccessToken()}`,
+            },
+            params: { runs: 4 },
+            signal: undefined,
+          }
+        );
+        expect(result).toEqual([run]);
+      });
+
+      it("requests the configured number of runs and forwards the abort signal", async () => {
+        mockedAxios.get.mockResolvedValueOnce({ status: 200, data: [] });
+        const controller = new AbortController();
+
+        const result = await api.getFailedCodeSystemRuns(6, controller.signal);
+
+        expect(mockedAxios.get).toHaveBeenCalledWith(
+          `${baseUrl}/terminology/admin/code-system-job-failures`,
+          expect.objectContaining({
+            params: { runs: 6 },
+            signal: controller.signal,
+          })
+        );
+        expect(result).toEqual([]);
+      });
+
+      it("returns an empty list when the response has no body", async () => {
+        mockedAxios.get.mockResolvedValueOnce({ status: 200, data: undefined });
+
+        expect(await api.getFailedCodeSystemRuns()).toEqual([]);
+      });
+
+      it("throws a readable error when the request fails", async () => {
+        mockedAxios.get.mockRejectedValueOnce(new Error("boom"));
+
+        await expect(api.getFailedCodeSystemRuns()).rejects.toThrow(
+          "Unable to retrieve the failed code systems for recent update job runs."
+        );
+      });
+
+      it.each(["CanceledError", "AbortError"])(
+        "rethrows a %s so a cancelled report is not reported as a failure",
+        async (name) => {
+          const cancelled = new Error("canceled");
+          cancelled.name = name;
+          mockedAxios.get.mockRejectedValueOnce(cancelled);
+
+          await expect(api.getFailedCodeSystemRuns()).rejects.toBe(cancelled);
+        }
+      );
     });
 
     describe("deleteValueSet", () => {
