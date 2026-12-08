@@ -20,7 +20,13 @@ import ReviewSubSection from "./general/ReviewSubSection";
 import CommentSubSection from "./CommentSubSection";
 import CommentCountChip from "./CommentCountChip";
 import CommentThread from "./CommentThread";
-import { countComments, countCommentThread } from "../../../util/commentCounts";
+import {
+  countComments,
+  countCommentThread,
+  countUnreadComments,
+  isCommentUnread,
+} from "../../../util/commentCounts";
+import UnreadDot from "./UnreadDot";
 import DeleteCommentDialog from "./DeleteCommentDialog";
 import { richTextHasContent, sanitizeRichText } from "../../../util/richText";
 import { normalizeUserId } from "../../../util/reviewCommentVisibility";
@@ -29,6 +35,10 @@ import { ReviewEntityType } from "../../../util/reviewReadiness";
 import "./CommentsFlyoutPanel.scss";
 
 const GENERAL_SECTION = "General";
+const GENERAL_REVIEW_LOCATION: CommentSectionLocation = {
+  activeMainSection: GENERAL_SECTION,
+  activeSubSection: "Review",
+};
 
 export interface CommentSubSectionItem {
   id?: string;
@@ -51,6 +61,10 @@ export interface CommentsFlyoutPanelProps {
   onClose: () => void;
   // called each time the panel opens, so the latest comments can be fetched
   onOpen?: () => void;
+  onMarkCommentsRead?: (comments: Comment[]) => Promise<boolean>;
+  reviewNoteUnread?: boolean;
+  onMarkReviewNoteRead?: () => Promise<boolean>;
+  onNavigateToSection?: (location: CommentSectionLocation) => void;
   entityType: ReviewEntityType;
   sections: CommentSection[];
   activeSection: CommentSectionLocation;
@@ -114,6 +128,10 @@ const CommentsFlyoutPanel = ({
   open,
   onClose,
   onOpen,
+  onMarkCommentsRead,
+  reviewNoteUnread = true,
+  onMarkReviewNoteRead,
+  onNavigateToSection,
   entityType,
   sections,
   activeSection,
@@ -135,6 +153,7 @@ const CommentsFlyoutPanel = ({
     activeSubSectionId: subSectionId,
   } = activeSection;
   const [draftComment, setDraftComment] = useState("");
+  const [commentTarget, setCommentTarget] = useState(activeSection);
   const [expandedSections, setExpandedSections] = useState<string[]>([]);
   const [expandedSubSection, setExpandedSubSection] = useState<{
     section: string;
@@ -180,12 +199,18 @@ const CommentsFlyoutPanel = ({
     return buckets;
   }, [comments]);
 
-  // the General > Review note counts as a comment until real General comments exist
   const hasReviewNote = Boolean(markedForReviewAt);
+  const hasUnreadReviewNote = hasReviewNote && reviewNoteUnread;
   const reviewNoteCount = hasReviewNote ? 1 : 0;
+  const generalComments =
+    commentsBySubSectionKey[subSectionKey(GENERAL_SECTION, "Review")] ?? [];
   const totalCommentCount = useMemo(
     () => countComments(comments, hasReviewNote),
     [comments, hasReviewNote]
+  );
+  const totalUnreadCount = useMemo(
+    () => countUnreadComments(comments, currentUserId, hasUnreadReviewNote),
+    [comments, currentUserId, hasUnreadReviewNote]
   );
   const commentCountsByMainSection = useMemo(
     () =>
@@ -199,6 +224,12 @@ const CommentsFlyoutPanel = ({
   const mainSectionCount = (sectionName: string) =>
     (commentCountsByMainSection[sectionName] ?? 0) +
     (sectionName === GENERAL_SECTION ? reviewNoteCount : 0);
+  const mainSectionHasUnread = (sectionName: string) =>
+    countUnreadComments(
+      comments.filter((comment) => comment.mainSection === sectionName),
+      currentUserId,
+      sectionName === GENERAL_SECTION && hasUnreadReviewNote
+    ) > 0;
 
   useEffect(() => {
     setExpandedSections(mainSection ? [mainSection] : []);
@@ -208,7 +239,12 @@ const CommentsFlyoutPanel = ({
         : null
     );
     setSelectedSubSectionKey(activeSubSectionKey);
-  }, [mainSection, activeSubSectionKey, open]);
+    setCommentTarget({
+      activeMainSection: mainSection,
+      activeSubSection: subSection,
+      activeSubSectionId: subSectionId,
+    });
+  }, [mainSection, subSection, subSectionId, activeSubSectionKey, open]);
 
   const onOpenRef = useRef(onOpen);
   onOpenRef.current = onOpen;
@@ -245,9 +281,11 @@ const CommentsFlyoutPanel = ({
   const handleAddComment = () => {
     const newComment: Comment = {
       id: undefined,
-      mainSection,
-      subSection: subSectionId ? undefined : subSection,
-      subSectionId,
+      mainSection: commentTarget.activeMainSection,
+      subSection: commentTarget.activeSubSectionId
+        ? undefined
+        : commentTarget.activeSubSection,
+      subSectionId: commentTarget.activeSubSectionId,
       harpId: currentUserId,
       authorName,
       createdAt: new Date().toISOString(),
@@ -335,6 +373,48 @@ const CommentsFlyoutPanel = ({
     }
   };
 
+  const selectLocation = (location: CommentSectionLocation) => {
+    setCommentTarget(location);
+    const key = subSectionKey(
+      location.activeMainSection,
+      location.activeSubSection,
+      location.activeSubSectionId
+    );
+    setSelectedSubSectionKey(key);
+    if (
+      location.activeMainSection !== GENERAL_SECTION &&
+      key !== activeSubSectionKey
+    ) {
+      onNavigateToSection?.(location);
+    }
+  };
+
+  const renderThreads = (
+    entries: Comment[],
+    location: CommentSectionLocation
+  ) =>
+    entries.map((comment) => (
+      <CommentThread
+        key={comment.id}
+        comment={comment}
+        currentUserId={currentUserId}
+        onSelect={(entry) => {
+          selectLocation(location);
+          if (isCommentUnread(entry, currentUserId)) {
+            onMarkCommentsRead?.([entry]);
+          }
+        }}
+        isAuthor={isCurrentUserAuthor}
+        onSaveComment={handleUpdateComment}
+        onDeleteComment={(toDelete) => setDeleteTarget({ comment: toDelete })}
+        onAddReply={onAddReply ? handleAddReply : undefined}
+        onSaveReply={handleUpdateReply}
+        onDeleteReply={(parent, reply) =>
+          setDeleteTarget({ comment: reply, parent })
+        }
+      />
+    ));
+
   return (
     <Drawer
       anchor="right"
@@ -348,14 +428,22 @@ const CommentsFlyoutPanel = ({
         className="comments-flyout-panel"
       >
         <Box className="comments-flyout-panel-header">
-          <Box className="comments-flyout-panel-title-row">
-            <MessageSquare color="#0096f4" size={14} />
+          <Box>
+            <Box className="comments-flyout-panel-title-row">
+              <MessageSquare color="#0096f4" size={14} />
+              <Typography
+                variant="h6"
+                className="comments-flyout-panel-title"
+                data-testid="comments-flyout-total-count"
+              >
+                Comments ({totalCommentCount})
+              </Typography>
+            </Box>
             <Typography
-              variant="h6"
-              className="comments-flyout-panel-title"
-              data-testid="comments-flyout-total-count"
+              className="comments-flyout-panel-unread-count"
+              data-testid="comments-flyout-unread-count"
             >
-              Comments ({totalCommentCount})
+              {totalUnreadCount} unread
             </Typography>
           </Box>
           <IconButton
@@ -381,6 +469,9 @@ const CommentsFlyoutPanel = ({
               expandIcon={<ChevronRight />}
               className="comments-flyout-panel-accordion-summary"
             >
+              {mainSectionHasUnread(GENERAL_SECTION) && (
+                <UnreadDot testId={`section-unread-${GENERAL_SECTION}`} />
+              )}
               <Typography className="comments-flyout-panel-section-title">
                 {GENERAL_SECTION}
               </Typography>
@@ -394,6 +485,17 @@ const CommentsFlyoutPanel = ({
                 entityType={entityType}
                 markedForReviewBy={markedForReviewBy}
                 markedForReviewAt={markedForReviewAt}
+                unread={hasUnreadReviewNote}
+                onSelectNote={() => {
+                  selectLocation(GENERAL_REVIEW_LOCATION);
+                  if (hasUnreadReviewNote) {
+                    onMarkReviewNoteRead?.();
+                  }
+                }}
+                commentCount={countComments(generalComments, hasReviewNote)}
+                hasUnreadComments={
+                  countUnreadComments(generalComments, currentUserId) > 0
+                }
                 expanded={
                   expandedSubSection?.key ===
                   subSectionKey(GENERAL_SECTION, "Review")
@@ -409,7 +511,9 @@ const CommentsFlyoutPanel = ({
                     expanded
                   )
                 }
-              />
+              >
+                {renderThreads(generalComments, GENERAL_REVIEW_LOCATION)}
+              </ReviewSubSection>
             </AccordionDetails>
           </Accordion>
 
@@ -454,6 +558,9 @@ const CommentsFlyoutPanel = ({
                   expandIcon={<ChevronRight />}
                   className="comments-flyout-panel-accordion-summary"
                 >
+                  {mainSectionHasUnread(section.name) && (
+                    <UnreadDot testId={`section-unread-${section.name}`} />
+                  )}
                   <Typography className="comments-flyout-panel-section-title">
                     {section.name}
                   </Typography>
@@ -473,6 +580,12 @@ const CommentsFlyoutPanel = ({
                         commentCount={countComments(
                           commentsBySubSectionKey[key]
                         )}
+                        hasUnread={
+                          countUnreadComments(
+                            commentsBySubSectionKey[key],
+                            currentUserId
+                          ) > 0
+                        }
                         highlighted={selectedSubSectionKey === key}
                         expanded={expandedSubSection?.key === key}
                         onToggle={(expanded) =>
@@ -484,22 +597,11 @@ const CommentsFlyoutPanel = ({
                             : undefined
                         }
                       >
-                        {(commentsBySubSectionKey[key] ?? []).map((comment) => (
-                          <CommentThread
-                            key={comment.id}
-                            comment={comment}
-                            isAuthor={isCurrentUserAuthor}
-                            onSaveComment={handleUpdateComment}
-                            onDeleteComment={(toDelete) =>
-                              setDeleteTarget({ comment: toDelete })
-                            }
-                            onAddReply={onAddReply ? handleAddReply : undefined}
-                            onSaveReply={handleUpdateReply}
-                            onDeleteReply={(parent, reply) =>
-                              setDeleteTarget({ comment: reply, parent })
-                            }
-                          />
-                        ))}
+                        {renderThreads(commentsBySubSectionKey[key] ?? [], {
+                          activeMainSection: section.name,
+                          activeSubSection: subSectionItem.name,
+                          activeSubSectionId: subSectionItem.id,
+                        })}
                       </CommentSubSection>
                     );
                   })}
@@ -514,7 +616,7 @@ const CommentsFlyoutPanel = ({
             id="comments-flyout-input"
             name="comments-flyout-input"
             data-testid="comments-flyout-input"
-            label={getAddCommentLabel(subSection)}
+            label={getAddCommentLabel(commentTarget.activeSubSection)}
             content={draftComment}
             onChange={(value: string) => setDraftComment(value)}
           />
