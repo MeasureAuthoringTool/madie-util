@@ -242,7 +242,8 @@
     background-color: #fff;
     border-top: 1px solid #aeb0b5;
 
-    &:hover:not(.comments-flyout-panel-comment--editing) {
+    &:hover,
+    &:focus-within {
       background-color: #f2fafa;
     }
 
