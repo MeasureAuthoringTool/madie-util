@@ -579,6 +579,39 @@ describe("useCqlLibraryServiceApi", () => {
     ).rejects.toThrow();
   });
 
+  it("test changeLibraryVersion", async () => {
+    const reverted = { id: "lib1", version: "1.0.000", draft: true };
+    mockedAxios.put.mockResolvedValueOnce({ data: reverted });
+
+    const result = await cqlLibraryServiceApi.changeLibraryVersion(
+      "lib1",
+      "1.0.001",
+      "1.0.000"
+    );
+
+    expect(mockedAxios.put).toHaveBeenCalledWith(
+      `${mockBaseUrl}/cql-libraries/lib1/correct-version`,
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${mockToken}`,
+        },
+        params: {
+          inCorrectVersion: "1.0.001",
+          draftVersion: "1.0.000",
+        },
+      }
+    );
+    expect(result).toEqual(reverted);
+  });
+
+  it("test changeLibraryVersion propagates errors", async () => {
+    mockedAxios.put.mockRejectedValueOnce(new Error("fail"));
+    await expect(
+      cqlLibraryServiceApi.changeLibraryVersion("lib1", "1.0.001", "1.0.000")
+    ).rejects.toThrow("fail");
+  });
+
   it("test correctLibraryVersion", async () => {
     const reverted = { id: "lib1", version: "1.0.000", draft: true };
     mockedAxios.put.mockResolvedValueOnce({ data: reverted });

@@ -1,7 +1,15 @@
 import {
   compareVersions,
   getLatestVersion,
+  validateIntendedFinalVersion,
+  validateNewDraftVersion,
   validateNewVersion,
+  INTENDED_FINAL_VERSION_FORMAT_ERROR,
+  INTENDED_FINAL_VERSION_REQUIRED_ERROR,
+  NEW_DRAFT_LOWER_THAN_INTENDED_FINAL_ERROR,
+  NEW_DRAFT_VERSION_FORMAT_ERROR,
+  NEW_DRAFT_VERSION_LOWER_ERROR,
+  NEW_DRAFT_VERSION_REQUIRED_ERROR,
   VERSION_FORMAT_ERROR,
   VERSION_LOWER_ERROR,
   VERSION_REQUIRED_ERROR,
@@ -96,5 +104,95 @@ describe("validateNewVersion", () => {
 
   it("tolerates a missing set list", () => {
     expect(validate("3.1.999", selected, undefined)).toBe("");
+  });
+});
+
+describe("validateNewDraftVersion", () => {
+  const selected = { id: "current", version: "3.2.003" };
+  const setVersions = [
+    { id: "current", version: "3.2.003" },
+    { id: "a", version: "3.2.002" },
+    { id: "b", version: "3.2.001" },
+  ];
+  const DRAFT_DUPLICATE_ERROR =
+    "New Draft Version # must not be a version that has been used previously for this measure";
+  const validate = (
+    value: string,
+    sel: any = selected,
+    list: any = setVersions
+  ) => validateNewDraftVersion(value, sel, list, DRAFT_DUPLICATE_ERROR);
+
+  it("requires a value", () => {
+    expect(validate("")).toBe(NEW_DRAFT_VERSION_REQUIRED_ERROR);
+  });
+
+  it("requires the #.#.### format", () => {
+    expect(validate("3.2.03")).toBe(NEW_DRAFT_VERSION_FORMAT_ERROR);
+    expect(validate("3.2")).toBe(NEW_DRAFT_VERSION_FORMAT_ERROR);
+    expect(validate("abc")).toBe(NEW_DRAFT_VERSION_FORMAT_ERROR);
+    expect(validate("3.2.002", null)).toBe(NEW_DRAFT_VERSION_FORMAT_ERROR);
+  });
+
+  it("requires a value lower than the current version", () => {
+    expect(validate("3.2.003")).toBe(NEW_DRAFT_VERSION_LOWER_ERROR);
+    expect(validate("3.2.004")).toBe(NEW_DRAFT_VERSION_LOWER_ERROR);
+    expect(validate("4.0.000")).toBe(NEW_DRAFT_VERSION_LOWER_ERROR);
+  });
+
+  it("rejects a version already used in the measure set", () => {
+    expect(validate("3.2.002")).toBe(DRAFT_DUPLICATE_ERROR);
+  });
+
+  it("accepts a lower, unused, well-formed version", () => {
+    expect(validate("3.1.999")).toBe("");
+  });
+});
+
+describe("validateIntendedFinalVersion", () => {
+  const selected = { id: "current", version: "3.2.003" };
+  const setVersions = [
+    { id: "current", version: "3.2.003" },
+    { id: "a", version: "3.2.002" },
+  ];
+  const FINAL_DUPLICATE_ERROR =
+    "Intended Final Version # must not be a version that has been used previously for this measure";
+  const validate = (value: string, draft = "3.1.999") =>
+    validateIntendedFinalVersion(
+      value,
+      draft,
+      selected,
+      setVersions,
+      FINAL_DUPLICATE_ERROR
+    );
+
+  it("requires a value", () => {
+    expect(validate("")).toBe(INTENDED_FINAL_VERSION_REQUIRED_ERROR);
+  });
+
+  it("requires the #.#.### format", () => {
+    expect(validate("3.3.00")).toBe(INTENDED_FINAL_VERSION_FORMAT_ERROR);
+    expect(validate("final")).toBe(INTENDED_FINAL_VERSION_FORMAT_ERROR);
+  });
+
+  it("rejects a version already used in the measure set", () => {
+    expect(validate("3.2.002")).toBe(FINAL_DUPLICATE_ERROR);
+  });
+
+  it("requires the new draft version to be lower", () => {
+    expect(validate("3.1.999", "3.1.999")).toBe(
+      NEW_DRAFT_LOWER_THAN_INTENDED_FINAL_ERROR
+    );
+    expect(validate("3.1.998", "3.1.999")).toBe(
+      NEW_DRAFT_LOWER_THAN_INTENDED_FINAL_ERROR
+    );
+  });
+
+  it("ignores the comparison while the new draft version is incomplete", () => {
+    expect(validate("3.3.000", "3.1")).toBe("");
+    expect(validate("3.3.000", "")).toBe("");
+  });
+
+  it("accepts a well-formed, unused version higher than the new draft version", () => {
+    expect(validate("3.3.000")).toBe("");
   });
 });

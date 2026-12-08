@@ -366,6 +366,27 @@ export class CqlLibraryServiceApi {
     }
   }
 
+  async changeLibraryVersion(
+    id: string,
+    inCorrectVersion: string,
+    draftVersion: string
+  ): Promise<CqlLibrary> {
+    const response = await axios.put<CqlLibrary>(
+      `${this.baseUrl}/cql-libraries/${id}/correct-version`,
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${this.getAccessToken()}`,
+        },
+        params: {
+          inCorrectVersion,
+          draftVersion,
+        },
+      }
+    );
+    return response.data;
+  }
+
   async correctLibraryVersion(
     id: string,
     inCorrectVersion: string,
