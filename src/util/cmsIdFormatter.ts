@@ -1,3 +1,5 @@
+import { isFhirModel } from "@madie/madie-models";
+
 export const CMS_ID_PAD_WIDTH = 4;
 export const FHIR_SUFFIX = "FHIR";
 
@@ -19,7 +21,8 @@ export function padCmsId(cmsId: number | string | null | undefined): string {
 
 /**
  * Display form of a CMS ID: zero-padded, with the "FHIR" suffix appended for
- * QI-Core measures. Returns an empty string when the CMS ID is missing.
+ * FHIR-based measures (every model except QDM, e.g. QI-Core and US Quality
+ * Core). Returns an empty string when the CMS ID is missing.
  */
 export function formatCmsId(
   cmsId: number | string | null | undefined,
@@ -29,7 +32,5 @@ export function formatCmsId(
   if (!padded) {
     return "";
   }
-  return model && model.startsWith("QI-Core")
-    ? `${padded}${FHIR_SUFFIX}`
-    : padded;
+  return isFhirModel(model) ? `${padded}${FHIR_SUFFIX}` : padded;
 }

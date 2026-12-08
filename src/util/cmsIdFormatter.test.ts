@@ -27,13 +27,20 @@ describe("formatCmsId", () => {
     expect(formatCmsId(2222, "QI-Core v6.0.0")).toBe("2222FHIR");
   });
 
+  it("appends FHIR for US Quality Core measures", () => {
+    expect(formatCmsId(2, "US Quality Core v0.5.0")).toBe("0002FHIR");
+    expect(formatCmsId("2222", "US Quality Core v0.5.0")).toBe("2222FHIR");
+  });
+
   it("omits FHIR for QDM measures", () => {
     expect(formatCmsId(2, "QDM v5.6")).toBe("0002");
     expect(formatCmsId(2222, "QDM v5.6")).toBe("2222");
   });
 
-  it("handles null model", () => {
+  it("omits FHIR when the model is missing", () => {
     expect(formatCmsId(2, null)).toBe("0002");
+    expect(formatCmsId(2, undefined)).toBe("0002");
+    expect(formatCmsId(2, "")).toBe("0002");
   });
 
   it("returns empty string when cmsId is missing", () => {
