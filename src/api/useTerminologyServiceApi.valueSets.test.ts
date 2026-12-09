@@ -188,13 +188,13 @@ describe("TerminologyServiceApi Tests", () => {
       "test.url/terminology/value-sets/fhir",
       {
         profile: "",
-        includeDraft: "true",
         manifestExpansion: undefined,
         activeOnly: "false",
         includeExpansion: true,
         valueSetParams: [
           {
             url: "http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113883.3.464.1003.101.12.1001",
+            includeDraft: true,
           },
         ],
       },
@@ -218,14 +218,20 @@ describe("TerminologyServiceApi Tests", () => {
 
     const result = await terminologyService.getValueSetsExpansionForBundle(
       officeVisitMeasureBundle,
-      testManifestExpansion
+      testManifestExpansion,
+      [
+        {
+          oid: "2.16.840.1.113883.3.464.1003.101.12.1001",
+          url: "http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113883.3.464.1003.101.12.1001",
+          name: "Office Visit",
+        },
+      ]
     );
 
     expect(axios.put).toHaveBeenCalledWith(
       "test.url/terminology/value-sets/fhir",
       {
         profile: "",
-        includeDraft: "true",
         manifestExpansion: {
           fullUrl: "https://cts.nlm.nih.gov/fhir/Library/mu2-update-2015-05-01",
           id: "mu2-update-2015-05-01",
@@ -235,6 +241,7 @@ describe("TerminologyServiceApi Tests", () => {
         valueSetParams: [
           {
             url: "http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113883.3.464.1003.101.12.1001",
+            includeDraft: true,
           },
         ],
       },
@@ -249,6 +256,40 @@ describe("TerminologyServiceApi Tests", () => {
     expect(result.length).toEqual(1);
     expect(result[0].name).toEqual("Office Visit");
     expect(result[0].id).toEqual("2.16.840.1.113883.3.464.1003.101.12.1001");
+  });
+
+  it("sets includeDraft per FHIR value set URL for manifest overrides", async () => {
+    axios.put = jest.fn().mockResolvedValue({ data: [] });
+    const overriddenUrl = "http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4";
+
+    await terminologyService.getExpansion(
+      [
+        { url: overriddenUrl },
+        { url: "http://cts.nlm.nih.gov/fhir/ValueSet/5.6.7.8" },
+      ],
+      testManifestExpansion,
+      [
+        {
+          oid: "1.2.3.4",
+          url: overriddenUrl,
+          name: "Overridden",
+        },
+      ]
+    );
+
+    expect(axios.put).toHaveBeenCalledWith(
+      "test.url/terminology/value-sets/fhir",
+      expect.objectContaining({
+        valueSetParams: [
+          { url: overriddenUrl, includeDraft: true },
+          {
+            url: "http://cts.nlm.nih.gov/fhir/ValueSet/5.6.7.8",
+            includeDraft: false,
+          },
+        ],
+      }),
+      expect.anything()
+    );
   });
 
   it("throws an error when VSAC returns a NON-OK response when trying to fetch FHIR expansions with manifest", async () => {
@@ -352,7 +393,7 @@ describe("TerminologyServiceApi Tests", () => {
       "test.url/terminology/value-sets/fhir",
       expect.objectContaining({
         includeExpansion: true,
-        valueSetParams: [{ url }],
+        valueSetParams: [{ url, includeDraft: true }],
       }),
       expect.anything()
     );
@@ -401,21 +442,54 @@ describe("TerminologyServiceApi Tests", () => {
     expect(axios.put).toHaveBeenCalledWith(
       "test.url/terminology/value-sets/expansion/qdm",
       {
-        includeDraft: true,
         manifestExpansion: {
           fullUrl: "https://cts.nlm.nih.gov/fhir/Library/mu2-update-2015-05-01",
           id: "mu2-update-2015-05-01",
         },
         activeOnly: "true",
         valueSetParams: [
-          { oid: "2.16.840.1.113883.3.666.5.307" },
-          { oid: "2.16.840.1.113883.3.464.1003.103.12.1001" },
+          { oid: "2.16.840.1.113883.3.666.5.307", includeDraft: false },
+          {
+            oid: "2.16.840.1.113883.3.464.1003.103.12.1001",
+            includeDraft: false,
+          },
         ],
       },
       {
         headers: { Authorization: "Bearer undefined" },
         signal: abortController.signal,
       }
+    );
+  });
+
+  it("sets includeDraft per QDM value set OID for manifest overrides", async () => {
+    axios.put = jest.fn().mockResolvedValue({ data: [] });
+
+    await terminologyService.getQdmValueSetsExpansion(
+      cqm_measure_basic,
+      testManifestExpansion,
+      abortController.signal,
+      [
+        {
+          oid: "2.16.840.1.113883.3.666.5.307",
+          url: "",
+          name: "Overridden",
+        },
+      ]
+    );
+
+    expect(axios.put).toHaveBeenCalledWith(
+      "test.url/terminology/value-sets/expansion/qdm",
+      expect.objectContaining({
+        valueSetParams: [
+          { oid: "2.16.840.1.113883.3.666.5.307", includeDraft: true },
+          {
+            oid: "2.16.840.1.113883.3.464.1003.103.12.1001",
+            includeDraft: false,
+          },
+        ],
+      }),
+      expect.anything()
     );
   });
 
@@ -431,12 +505,14 @@ describe("TerminologyServiceApi Tests", () => {
     expect(axios.put).toHaveBeenCalledWith(
       "test.url/terminology/value-sets/expansion/qdm",
       {
-        includeDraft: true,
         manifestExpansion: null,
         activeOnly: "false",
         valueSetParams: [
-          { oid: "2.16.840.1.113883.3.666.5.307" },
-          { oid: "2.16.840.1.113883.3.464.1003.103.12.1001" },
+          { oid: "2.16.840.1.113883.3.666.5.307", includeDraft: true },
+          {
+            oid: "2.16.840.1.113883.3.464.1003.103.12.1001",
+            includeDraft: true,
+          },
         ],
       },
       {
@@ -459,15 +535,17 @@ describe("TerminologyServiceApi Tests", () => {
     expect(axios.put).toHaveBeenCalledWith(
       "test.url/terminology/value-sets/expansion/qdm",
       {
-        includeDraft: true,
         manifestExpansion: {
           fullUrl: "https://cts.nlm.nih.gov/fhir/Library/mu2-update-2015-05-01",
           id: "mu2-update-2015-05-01",
         },
         activeOnly: "true",
         valueSetParams: [
-          { oid: "2.16.840.1.113883.3.666.5.307" },
-          { oid: "2.16.840.1.113883.3.464.1003.103.12.1001" },
+          { oid: "2.16.840.1.113883.3.666.5.307", includeDraft: false },
+          {
+            oid: "2.16.840.1.113883.3.464.1003.103.12.1001",
+            includeDraft: false,
+          },
         ],
       },
       {
@@ -656,7 +734,7 @@ describe("TerminologyServiceApi Tests", () => {
     expect(thirdCallParams.valueSetParams.length).toBe(5);
 
     // Each batch preserves the full search criteria shape
-    expect(firstCallParams.includeDraft).toBe(true);
+    expect(firstCallParams.valueSetParams[0].includeDraft).toBe(false);
     expect(firstCallParams.activeOnly).toBe("true");
     expect(firstCallParams.manifestExpansion).toEqual(testManifestExpansion);
 

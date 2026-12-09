@@ -19,6 +19,7 @@ import {
   HtmlDiffResponse,
   SharedUser,
   MeasureCounts,
+  DraftValueSetOverride,
 } from "@madie/madie-models";
 import { AxiosResponse } from "axios";
 import useOktaTokens from "../hooks/useOktaTokens";
@@ -45,6 +46,26 @@ export class MeasureServiceApi {
       console.error(message);
       console.error(err);
       throw new Error(err);
+    }
+  }
+
+  async getDraftValueSetOverrides(
+    measureId: string
+  ): Promise<DraftValueSetOverride[]> {
+    try {
+      const response = await axios.get<DraftValueSetOverride[]>(
+        `${this.baseUrl}/measures/${measureId}/draft-value-set-overrides`,
+        {
+          headers: {
+            Authorization: `Bearer ${this.getAccessToken()}`,
+          },
+        }
+      );
+      return response.data;
+    } catch (error) {
+      const message = `Unable to fetch draft value set overrides for measure ${measureId}`;
+      console.error(message, error);
+      throw new Error(message);
     }
   }
 
