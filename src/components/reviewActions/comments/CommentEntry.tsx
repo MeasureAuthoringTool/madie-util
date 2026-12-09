@@ -70,6 +70,7 @@ const CommentEntry = ({
         isDeleted ? " comments-flyout-panel-comment--deleted" : ""
       }`}
       data-testid={testId("")}
+      data-comment-created-at={comment.createdAt ?? ""}
     >
       <Box className="comments-flyout-panel-comment-meta">
         <Typography

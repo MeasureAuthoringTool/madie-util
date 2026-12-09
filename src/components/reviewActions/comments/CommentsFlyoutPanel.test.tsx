@@ -1,5 +1,11 @@
 import * as React from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import CommentsFlyoutPanel from "./CommentsFlyoutPanel";
 import userEvent from "@testing-library/user-event";
 import {
@@ -108,6 +114,23 @@ const rowFor = (title: string) =>
 
 const isHighlighted = (row: Element) =>
   row.classList.contains("comments-flyout-panel-subsection--current");
+
+const setElementBounds = (element: Element, top: number, bottom: number) =>
+  jest
+    .spyOn(element, "getBoundingClientRect")
+    .mockReturnValue({ top, bottom } as DOMRect);
+
+const prepareScrollContainer = () => {
+  const container = document.querySelector<HTMLElement>(
+    ".comments-flyout-panel-sections"
+  );
+  Object.defineProperty(container, "clientHeight", { value: 400 });
+  container.scrollTo = jest.fn(({ top = 0 }: ScrollToOptions) => {
+    container.scrollTop = top;
+  });
+  setElementBounds(container, 100, 500);
+  return container;
+};
 
 describe("CommentsFlyoutPanel", () => {
   it.each(["measure", "library"] as const)(
@@ -765,6 +788,115 @@ describe("CommentsFlyoutPanel", () => {
     expect(
       screen.getByTestId("ready-for-review-comment-date")
     ).toHaveTextContent("Aug 12, 2026");
+  });
+
+  describe("automatic comment positioning", () => {
+    const activeSection = {
+      activeMainSection: "Population Criteria",
+      activeSubSection: "Criteria 1",
+    };
+    const twoComments = [
+      {
+        ...commentOn("Population Criteria", "Criteria 1"),
+        id: "first",
+      },
+      {
+        ...commentOn("Population Criteria", "Criteria 1"),
+        id: "latest",
+        createdAt: "2025-06-18T10:43:00.000Z",
+      },
+    ];
+    const panel = (comments = twoComments) => (
+      <CommentsFlyoutPanel
+        entityType="measure"
+        sections={sections}
+        open
+        onClose={jest.fn()}
+        activeSection={activeSection}
+        comments={comments}
+      />
+    );
+    const renderPanel = (comments = twoComments) => render(panel(comments));
+
+    it.each([
+      {
+        case: "an empty subsection",
+        comments: [],
+        bounds: () =>
+          setElementBounds(
+            rowFor("Criteria 1").querySelector(
+              ".comments-flyout-panel-subsection-summary"
+            ),
+            700,
+            740
+          ),
+        expected: 240,
+      },
+      {
+        case: "a fitting conversation",
+        comments: twoComments,
+        bounds: () => {
+          setElementBounds(screen.getByTestId("comment-first"), 250, 330);
+          setElementBounds(screen.getByTestId("comment-latest"), 500, 560);
+        },
+        expected: 150,
+      },
+      {
+        case: "an overflowing conversation",
+        comments: twoComments,
+        bounds: () => {
+          setElementBounds(screen.getByTestId("comment-first"), 200, 280);
+          setElementBounds(screen.getByTestId("comment-latest"), 650, 700);
+        },
+        expected: 200,
+      },
+      {
+        case: "an oversized comment",
+        comments: [twoComments[1]],
+        bounds: () =>
+          setElementBounds(screen.getByTestId("comment-latest"), 450, 950),
+        expected: 350,
+      },
+    ])("positions $case", ({ comments, bounds, expected }) => {
+      renderPanel(comments);
+      const scrollContainer = prepareScrollContainer();
+      bounds();
+
+      fireEvent.transitionEnd(scrollContainer);
+
+      expect(scrollContainer.scrollTo).toHaveBeenCalledWith({
+        top: expected,
+        behavior: "smooth",
+      });
+    });
+
+    it("positions a newly rendered reply by activity date", async () => {
+      const { rerender } = renderPanel();
+      const scrollContainer = prepareScrollContainer();
+      const parent = screen.getByTestId("comment-first");
+      const laterThread = screen.getByTestId("comment-latest");
+      rerender(
+        panel([
+          {
+            ...twoComments[0],
+            replies: [
+              {
+                id: "new-reply",
+                authorName: "user1",
+                createdAt: "2025-06-18T10:44:00.000Z",
+                content: "<p>New reply</p>",
+              },
+            ],
+          },
+          twoComments[1],
+        ])
+      );
+      setElementBounds(parent, 200, 280);
+      setElementBounds(screen.getByTestId("reply-new-reply"), 650, 700);
+      setElementBounds(laterThread, 900, 1000);
+
+      await waitFor(() => expect(scrollContainer.scrollTop).toBe(200));
+    });
   });
 
   describe("adding a comment", () => {
