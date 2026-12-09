@@ -1,4 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Accordion,
   AccordionDetails,
@@ -147,6 +153,7 @@ const CommentsFlyoutPanel = ({
   const [deletedToastMessage, setDeletedToastMessage] = useState<string | null>(
     null
   );
+  const sectionsRef = useRef<HTMLDivElement>(null);
 
   const authorName = currentUserName || currentUserId || "Unknown user";
 
@@ -218,6 +225,120 @@ const CommentsFlyoutPanel = ({
     }
   }, [open]);
 
+  const selectedSubSectionIsExpanded = Boolean(
+    expandedSubSection?.key === selectedSubSectionKey &&
+      expandedSections.includes(expandedSubSection.section)
+  );
+  const selectedSubSectionActivityCount =
+    selectedSubSectionKey === subSectionKey(GENERAL_SECTION, "Review")
+      ? reviewNoteCount
+      : countComments(commentsBySubSectionKey[selectedSubSectionKey]);
+
+  const scrollSelectedSubSection = useCallback(() => {
+    if (!open || !selectedSubSectionIsExpanded) {
+      return;
+    }
+
+    const scrollContainer = sectionsRef.current;
+    const targetSubSection = scrollContainer?.querySelector<HTMLElement>(
+      ".comments-flyout-panel-subsection--current"
+    );
+    if (!scrollContainer || !targetSubSection) {
+      return;
+    }
+
+    const visibleHeight = scrollContainer.clientHeight;
+    if (visibleHeight <= 0) {
+      return;
+    }
+
+    const scrollTo = (top: number) =>
+      scrollContainer.scrollTo({
+        top,
+        behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")
+          .matches
+          ? "auto"
+          : "smooth",
+      });
+    const containerBounds = scrollContainer.getBoundingClientRect();
+    const contentTop = (element: HTMLElement) =>
+      element.getBoundingClientRect().top -
+      containerBounds.top +
+      scrollContainer.scrollTop;
+    const contentBottom = (element: HTMLElement) =>
+      element.getBoundingClientRect().bottom -
+      containerBounds.top +
+      scrollContainer.scrollTop;
+    const commentItems = Array.from(
+      targetSubSection.querySelectorAll<HTMLElement>(
+        ".comments-flyout-panel-comment"
+      )
+    );
+
+    if (commentItems.length === 0) {
+      const summary = targetSubSection.querySelector<HTMLElement>(
+        ".comments-flyout-panel-subsection-summary"
+      );
+      if (!summary) {
+        return;
+      }
+      const summaryTop = contentTop(summary);
+      const summaryBottom = contentBottom(summary);
+      if (summaryTop < scrollContainer.scrollTop) {
+        scrollTo(summaryTop);
+      } else if (summaryBottom > scrollContainer.scrollTop + visibleHeight) {
+        scrollTo(summaryBottom - visibleHeight);
+      }
+      return;
+    }
+
+    const firstCommentTop = contentTop(commentItems[0]);
+    const lastCommentBottom = contentBottom(
+      commentItems[commentItems.length - 1]
+    );
+    const newestComment = commentItems.reduce((newest, item) =>
+      (item.dataset.commentCreatedAt ?? "").localeCompare(
+        newest.dataset.commentCreatedAt ?? ""
+      ) >= 0
+        ? item
+        : newest
+    );
+    const newestCommentTop = contentTop(newestComment);
+    const newestCommentBottom = contentBottom(newestComment);
+    const newestCommentHeight = newestCommentBottom - newestCommentTop;
+    const conversationHeight = lastCommentBottom - firstCommentTop;
+
+    if (newestCommentHeight > visibleHeight) {
+      scrollTo(newestCommentTop);
+    } else if (conversationHeight <= visibleHeight) {
+      scrollTo(firstCommentTop);
+    } else {
+      scrollTo(newestCommentBottom - visibleHeight);
+    }
+  }, [open, selectedSubSectionIsExpanded]);
+
+  useEffect(() => {
+    if (!open || !selectedSubSectionIsExpanded) {
+      return;
+    }
+
+    const positionOnRender = window.setTimeout(scrollSelectedSubSection, 0);
+    const positionAfterTransition = window.setTimeout(
+      scrollSelectedSubSection,
+      300
+    );
+    return () => {
+      window.clearTimeout(positionOnRender);
+      window.clearTimeout(positionAfterTransition);
+    };
+  }, [
+    open,
+    scrollSelectedSubSection,
+    selectedSubSectionIsExpanded,
+    selectedSubSectionKey,
+    selectedSubSectionActivityCount,
+  ]);
+
   const toggleSection = (section: string, expanded: boolean) =>
     setExpandedSections((sections) =>
       expanded
@@ -243,6 +364,15 @@ const CommentsFlyoutPanel = ({
   };
 
   const handleAddComment = () => {
+    if (mainSection && activeSubSectionKey) {
+      setExpandedSections([mainSection]);
+      setExpandedSubSection({
+        section: mainSection,
+        key: activeSubSectionKey,
+      });
+      setSelectedSubSectionKey(activeSubSectionKey);
+    }
+
     const newComment: Comment = {
       id: undefined,
       mainSection,
@@ -367,7 +497,11 @@ const CommentsFlyoutPanel = ({
           </IconButton>
         </Box>
 
-        <Box className="comments-flyout-panel-sections">
+        <Box
+          className="comments-flyout-panel-sections"
+          ref={sectionsRef}
+          onTransitionEnd={scrollSelectedSubSection}
+        >
           <Accordion
             disableGutters
             elevation={0}
