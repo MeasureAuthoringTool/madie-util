@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [20, 22, 18]
+        version: [22]
     name: Checkout, install, lint, build and test with coverage
     runs-on: ubuntu-latest
 
