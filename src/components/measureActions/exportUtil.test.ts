@@ -575,7 +575,7 @@ describe("exportUtil", () => {
         mockMeasure.id,
         elmErrorSeverity,
         abortController.current.signal,
-        "export"
+        "publish"
       );
       expect(setDownloadState).toHaveBeenCalledWith("failure");
       expect(setFailureMessage).toHaveBeenCalledWith(
