@@ -6,6 +6,7 @@ export { default as ChangeVersionAction } from "./actions/changeVersionAction/Ch
 export { default as CloneAction } from "./actions/cloneAction/CloneAction";
 export { default as ExportDialog } from "./dialogs/exportDialog/ExportDialog";
 export { default as ExportIcon } from "./dialogs/exportDialog/ExportIcon";
+export { default as ExportMeasureDialog } from "./dialogs/exportMeasureDialog/ExportMeasureDialog";
 export { default as ViewHRModal } from "./dialogs/viewHumanReadableModal/ViewHRModal";
 export { default as ViewMeasureHistoryDialog } from "./dialogs/viewMeasureHistoryDialog/ViewMeasureHistoryDialog";
 export {

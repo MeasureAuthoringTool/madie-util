@@ -1,0 +1,97 @@
+.export-measure-dialog {
+  font-family: Rubik, sans-serif;
+  color: #333;
+
+  p {
+    margin: 0;
+  }
+
+  .selected-measure-label {
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #6b6b6b;
+  }
+
+  .selected-measure-name {
+    margin-bottom: 16px;
+    font-size: 20px;
+  }
+
+  .measure-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 24px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid #d9d9d9;
+
+    .MuiChip-root {
+      height: 28px;
+      font-family: Rubik, sans-serif;
+      font-size: 14px;
+      color: #333;
+      background-color: #f2f2f2;
+    }
+
+    .draft-chip {
+      background-color: #cbe4ff;
+    }
+  }
+
+  .download-option-heading {
+    font-weight: 600;
+  }
+
+  .download-option-hint {
+    margin-bottom: 12px;
+  }
+
+  .export-option {
+    padding: 12px 16px;
+    margin-bottom: 12px;
+    border: 2px solid #d9d9d9;
+    border-radius: 8px;
+    cursor: pointer;
+
+    &.selected {
+      border-color: #1976d2;
+
+      .export-option-title .MuiFormControlLabel-label {
+        font-weight: 600;
+      }
+    }
+  }
+
+  .export-option-title {
+    margin: 0;
+
+    .MuiFormControlLabel-label {
+      font-family: Rubik, sans-serif;
+      font-size: 22px;
+      text-transform: none;
+      color: #333;
+    }
+  }
+
+  .export-option-details {
+    padding-left: 42px;
+
+    p {
+      font-size: 16px;
+    }
+
+    ul {
+      margin: 8px 0 0;
+      padding-left: 20px;
+      font-size: 14px;
+      list-style-type: disc;
+    }
+
+    ul ul {
+      margin: 0;
+    }
+  }
+}

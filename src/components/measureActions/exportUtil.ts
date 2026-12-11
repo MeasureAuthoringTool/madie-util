@@ -66,7 +66,7 @@ export const exportMeasure = async (
   setToastType,
   setToastMessage,
   elmErrorSeverity,
-  bundleType = "export"
+  bundleType = elmErrorSeverity === "Error" ? "publish" : "export"
 ) => {
   setFailureMessage(null);
   setDownloadState("downloading");

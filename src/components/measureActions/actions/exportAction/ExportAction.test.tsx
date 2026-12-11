@@ -1,5 +1,5 @@
 import * as React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import ExportAction, { EXPORT_MEASURE, NOTHING_SELECTED } from "./ExportAction";
 import { Measure, MeasureSet, Model } from "@madie/madie-models";
 import userEvent from "@testing-library/user-event";
@@ -58,90 +58,36 @@ describe("ExportAction", () => {
     );
   });
 
-  it("should call onClick for publishing exports when btn is clicked", async () => {
+  it("opens the export dialog and exports the default Executable option", async () => {
     const handleClick = jest.fn();
     render(<ExportAction measures={[qiCoreMeasure]} onClick={handleClick} />);
 
-    const exportIcon = screen.getByTestId("export-action-btn");
-    userEvent.click(exportIcon);
+    userEvent.click(screen.getByTestId("export-action-btn"));
+    expect(
+      await screen.findByRole("radio", { name: "Executable Export" })
+    ).toBeChecked();
+    userEvent.click(screen.getByTestId("export-measure-export-button"));
 
-    const exportForPublishingButton = await screen.findByRole("menuitem", {
-      name: "Publishable Export",
-    });
-    userEvent.click(exportForPublishingButton);
-    expect(handleClick).toHaveBeenCalledTimes(1);
-    expect(handleClick).toHaveBeenCalledWith("Publishable Export");
-  });
-
-  it("should call onClick for exports when btn is clicked", async () => {
-    const handleClick = jest.fn();
-    render(<ExportAction measures={[qiCoreMeasure]} onClick={handleClick} />);
-
-    const exportIcon = screen.getByTestId("export-action-btn");
-    userEvent.click(exportIcon);
-
-    const exportForPublishingButton = await screen.findByRole("menuitem", {
-      name: "Executable Export",
-    });
-    userEvent.click(exportForPublishingButton);
-    expect(handleClick).toHaveBeenCalledTimes(1);
     expect(handleClick).toHaveBeenCalledWith("Executable Export");
-  });
-});
-
-describe("508, keyboard and clickaway behavior", () => {
-  it("closes on Tab and prevents default + stops propagation", async () => {
-    const handleClick = jest.fn();
-    render(<ExportAction measures={[qiCoreMeasure]} onClick={handleClick} />);
-    userEvent.click(screen.getByTestId("export-action-btn"));
-
-    const menuList = await screen.findByRole("menu", { name: "" });
-
-    fireEvent.keyDown(menuList, {
-      key: "Tab",
-      code: "Tab",
-    });
-
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId("export-measure-dialog")
+      ).not.toBeInTheDocument()
+    );
   });
 
-  it("closes on Escape and stops propagation", async () => {
+  it("closes the export dialog on Cancel without exporting", async () => {
     const handleClick = jest.fn();
     render(<ExportAction measures={[qiCoreMeasure]} onClick={handleClick} />);
+
     userEvent.click(screen.getByTestId("export-action-btn"));
+    userEvent.click(await screen.findByTestId("export-measure-cancel-button"));
 
-    const menuList = await screen.findByRole("menu", { name: "" });
-
-    fireEvent.keyDown(menuList, {
-      key: "Escape", // #nosec
-      code: "Escape",
-    });
-
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-  });
-
-  it("closes when clicking away", async () => {
-    const handleClick = jest.fn();
-    render(<ExportAction measures={[qiCoreMeasure]} onClick={handleClick} />);
-    userEvent.click(screen.getByTestId("export-action-btn"));
-
-    await screen.findByRole("menu");
-    fireEvent.mouseDown(document.body);
-    fireEvent.click(document.body);
-
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-  });
-  it("closes when hitting escape", async () => {
-    const handleClick = jest.fn();
-    render(<ExportAction measures={[qiCoreMeasure]} onClick={handleClick} />);
-    userEvent.click(screen.getByTestId("export-action-btn"));
-
-    const menuList = await screen.findByRole("menu");
-    fireEvent.keyDown(menuList, {
-      key: "Escape",
-      code: "Escape",
-      bubbles: true,
-    });
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId("export-measure-dialog")
+      ).not.toBeInTheDocument()
+    );
+    expect(handleClick).not.toHaveBeenCalled();
   });
 });
