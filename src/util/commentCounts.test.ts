@@ -73,6 +73,32 @@ describe("commentCounts", () => {
     expect(countUnreadComments(comments, undefined)).toBe(6);
   });
 
+  it("excludes the current user's own comments and replies independently", () => {
+    const comments: Comment[] = [
+      {
+        id: "own-comment",
+        harpId: " USER1 ",
+        replies: [
+          { id: "other-reply", harpId: "user2" },
+          { id: "own-reply", harpId: "user1" },
+        ],
+      },
+      {
+        id: "other-comment",
+        harpId: "user2",
+        replies: [{ id: "another-own-reply", harpId: "user1" }],
+      },
+    ];
+
+    expect(countUnreadComments(comments, "user1")).toBe(2);
+    expect(countUnreadComments(comments, "user2")).toBe(3);
+    expect(countUnreadComments(comments, undefined)).toBe(5);
+    expect(isCommentUnread({ id: "unknown-author", harpId: "" }, "")).toBe(
+      true
+    );
+    expect(isCommentUnread({ id: "unknown-author" }, "user1")).toBe(true);
+  });
+
   it("counts the ready-for-review note as unread when present", () => {
     expect(countUnreadComments([], "user1")).toBe(0);
     expect(countUnreadComments([], "user1", true)).toBe(1);

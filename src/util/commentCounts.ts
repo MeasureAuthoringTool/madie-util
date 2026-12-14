@@ -24,6 +24,7 @@ export const isCommentUnread = (
   const userId = normalizeUserId(currentUserId);
   return (
     comment.content !== null &&
+    (!userId || normalizeUserId(comment.harpId) !== userId) &&
     (!userId ||
       (!(comment.readByUsers ?? []).some(
         (reader) => normalizeUserId(reader) === userId

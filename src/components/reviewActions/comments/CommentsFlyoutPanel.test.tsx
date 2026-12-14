@@ -126,6 +126,113 @@ const isHighlighted = (row: Element) =>
 
 describe("CommentsFlyoutPanel", () => {
   it.each(["measure", "library"] as const)(
+    "excludes the current user's %s comments and replies from unread indicators",
+    (entityType) => {
+      const comments: Comment[] = [
+        {
+          ...commentOn("Details", "Name, Version & ID"),
+          id: "own",
+          harpId: " USER1 ",
+          replies: [
+            { id: "other-reply", harpId: "user2", content: "Reply" },
+            { id: "own-reply", harpId: "user1", content: "Reply" },
+          ],
+        },
+        {
+          ...commentOn("Details", "Model & Measurement Period"),
+          id: "own-only",
+          harpId: "user1",
+        },
+      ];
+      const onMarkCommentsRead = jest.fn();
+      const { rerender } = render(
+        <>
+          <ReviewCommentLink
+            commentCount={countComments(comments)}
+            unreadCount={countUnreadComments(comments, "user1")}
+          />
+          <CommentsFlyoutPanel
+            open
+            onClose={jest.fn()}
+            entityType={entityType}
+            sections={sections}
+            activeSection={{
+              activeMainSection: "Details",
+              activeSubSection: "Name, Version & ID",
+            }}
+            currentUserId="user1"
+            comments={comments}
+            onMarkCommentsRead={onMarkCommentsRead}
+          />
+        </>
+      );
+
+      expect(
+        screen.getByTestId("review-comments-unread-count")
+      ).toHaveTextContent("1");
+      expect(
+        screen.getByTestId("comments-flyout-total-count")
+      ).toHaveTextContent("Comments (4)");
+      expect(
+        screen.getByTestId("comments-flyout-unread-count")
+      ).toHaveTextContent("1 unread");
+      expect(screen.getByTestId("section-unread-Details")).toBeInTheDocument();
+      expect(
+        screen.getByTestId("subsection-unread-Name, Version & ID")
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByTestId("subsection-unread-Model & Measurement Period")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("comment-unread-own")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("reply-unread-own-reply")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByTestId("reply-unread-other-reply")
+      ).toBeInTheDocument();
+      userEvent.click(screen.getByTestId("comment-own"));
+      userEvent.click(screen.getByTestId("reply-own-reply"));
+      expect(onMarkCommentsRead).not.toHaveBeenCalled();
+
+      const ownOnly = [comments[1]];
+      rerender(
+        <>
+          <ReviewCommentLink
+            commentCount={countComments(ownOnly)}
+            unreadCount={countUnreadComments(ownOnly, "user1")}
+          />
+          <CommentsFlyoutPanel
+            open
+            onClose={jest.fn()}
+            entityType={entityType}
+            sections={sections}
+            activeSection={{
+              activeMainSection: "Details",
+              activeSubSection: "Model & Measurement Period",
+            }}
+            currentUserId="user1"
+            comments={ownOnly}
+          />
+        </>
+      );
+      expect(
+        screen.queryByTestId("review-comments-unread-count")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByTestId("comments-flyout-unread-count")
+      ).toHaveTextContent("0 unread");
+      expect(
+        screen.queryByTestId("section-unread-Details")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("subsection-unread-Model & Measurement Period")
+      ).not.toBeInTheDocument();
+    }
+  );
+
+  it.each(["measure", "library"] as const)(
     "clears the last unread indicator only when the %s General review note is clicked",
     async (entityType) => {
       const stamp = "2026-12-02T00:00:00Z";
