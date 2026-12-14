@@ -170,7 +170,9 @@ export default function ExportMeasureDialog({
             <Chip label="Draft" className="draft-chip" />
           )}
           <Chip label={`Model ${measure?.model}`} />
-          {cmsId && <Chip label={cmsId} data-testid="export-cms-id-chip" />}
+          {cmsId && (
+            <Chip label={`CMS ID ${cmsId}`} data-testid="export-cms-id-chip" />
+          )}
         </div>
 
         <p id="export-type-label" className="download-option-heading">

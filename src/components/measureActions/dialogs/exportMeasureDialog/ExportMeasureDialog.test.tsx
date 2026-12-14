@@ -33,7 +33,9 @@ describe("ExportMeasureDialog", () => {
   it("shows the QDM content with Executable selected by default", () => {
     renderDialog(qdmMeasure);
     expect(screen.getByText("Export Measure")).toBeInTheDocument();
-    expect(screen.getByTestId("export-cms-id-chip")).toHaveTextContent("4321");
+    expect(screen.getByTestId("export-cms-id-chip")).toHaveTextContent(
+      "CMS ID 4321"
+    );
     expect(
       screen.getByRole("radio", { name: "Executable Export" })
     ).toBeChecked();
@@ -50,7 +52,7 @@ describe("ExportMeasureDialog", () => {
     renderDialog(fhirMeasure, onExport);
     expect(screen.getByText("Export Measure - FHIR")).toBeInTheDocument();
     expect(screen.getByTestId("export-cms-id-chip")).toHaveTextContent(
-      "2134FHIR"
+      "CMS ID 2134FHIR"
     );
 
     userEvent.click(screen.getByRole("radio", { name: "Publishable Export" }));
