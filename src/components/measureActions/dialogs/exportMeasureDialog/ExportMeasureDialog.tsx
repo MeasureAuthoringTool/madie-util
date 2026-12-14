@@ -31,13 +31,18 @@ const EXECUTABLE_DESCRIPTION =
 const PUBLISHABLE_DESCRIPTION =
   "A publishable export provides a clean export of the measure designed for publication and distribution";
 
-const QDM_ITEMS: ExportItem[] = [
+const qdmItems = (executable: boolean): ExportItem[] => [
   { text: "HQMF XML file" },
-  { text: "CQL libraries" },
+  { text: "CQL Libraries" },
   {
     text: "ELM files in JSON/XML formats",
     children: [
-      { text: "only includes error messages, if applicable", italic: true },
+      {
+        text: executable
+          ? "Includes error, warning, and info messages, if applicable"
+          : "Only includes error messages, if applicable",
+        italic: true,
+      },
     ],
   },
   { text: "Human Readable HTML file" },
@@ -47,12 +52,12 @@ const QDM_EXPORT_OPTIONS: ExportOption[] = [
   {
     type: "Executable Export",
     description: EXECUTABLE_DESCRIPTION,
-    items: QDM_ITEMS,
+    items: qdmItems(true),
   },
   {
     type: "Publishable Export",
     description: PUBLISHABLE_DESCRIPTION,
-    items: QDM_ITEMS,
+    items: qdmItems(false),
   },
 ];
 
@@ -73,23 +78,25 @@ const fhirItems = (executable: boolean): ExportItem[] => [
   },
   {
     text: "Library resource(s)",
-    children: [
-      {
-        text: "Contains base64 encoded CQL and ELM JSON/XML",
-        children: executable
-          ? [
+    children: executable
+      ? [
+          {
+            text: "Contains base64 encoded CQL and ELM JSON/XML",
+            children: [
               {
                 text: "ELM JSON/XML data includes applicable info, warning or error messages",
               },
-            ]
-          : undefined,
-      },
-      {
-        text: "Only includes libraries from MADiE namespace. No libraries from npm are provided.",
-      },
-    ],
+            ],
+          },
+        ]
+      : [
+          { text: "Contains base64 encoded CQL and ELM JSON/XML" },
+          {
+            text: "Only includes libraries from MADiE namespace. No libraries from npm are provided",
+          },
+        ],
   },
-  { text: "CQL libraries" },
+  { text: "CQL Libraries" },
   { text: "Human Readable HTML file" },
 ];
 

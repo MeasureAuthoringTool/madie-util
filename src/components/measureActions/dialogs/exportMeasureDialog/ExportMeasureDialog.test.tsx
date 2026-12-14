@@ -37,7 +37,11 @@ describe("ExportMeasureDialog", () => {
     expect(
       screen.getByRole("radio", { name: "Executable Export" })
     ).toBeChecked();
-    expect(screen.getByText("HQMF XML file")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Includes error, warning, and info messages, if applicable"
+      )
+    ).toBeInTheDocument();
     expect(screen.queryByText(/NPM libraries/)).not.toBeInTheDocument();
   });
 
