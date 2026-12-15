@@ -149,6 +149,24 @@ export interface CodeSystemJobState {
   completedAt?: string;
 }
 
+export enum FailedCodeSystemStatus {
+  FAILED = "FAILED",
+  SKIPPED = "SKIPPED",
+}
+export interface FailedCodeSystem {
+  fullUrl?: string;
+  version?: string;
+  status: FailedCodeSystemStatus;
+  message?: string;
+}
+export interface FailedCodeSystemRun {
+  jobId: string;
+  startedAt: string;
+  completedAt?: string;
+  status: CodeSystemJobStatus;
+  codeSystems: FailedCodeSystem[];
+}
+
 export interface ValueSetSearchCriteriaValueSetParam {
   oid?: string;
   url?: string;
@@ -941,6 +959,36 @@ export class TerminologyServiceApi {
     );
     // 204 (no job has run yet) has an empty body
     return response.data || undefined;
+  }
+
+  async getFailedCodeSystemRuns(
+    numberOfRuns = 4,
+    signal?: AbortSignal
+  ): Promise<FailedCodeSystemRun[]> {
+    try {
+      const response = await axios.get<FailedCodeSystemRun[]>(
+        `${this.baseUrl}/terminology/admin/code-system-job-failures`,
+        {
+          headers: {
+            Authorization: `Bearer ${this.getAccessToken()}`,
+          },
+          params: { runs: numberOfRuns },
+          signal,
+        }
+      );
+      return response.data ?? [];
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        (err.name === "CanceledError" || err.name === "AbortError")
+      ) {
+        throw err;
+      }
+      console.error("Unable to retrieve the failed code systems", err);
+      throw new Error(
+        "Unable to retrieve the failed code systems for recent update job runs."
+      );
+    }
   }
 
   async exportCodeSystems(
