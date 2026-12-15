@@ -1,4 +1,5 @@
 import { Comment } from "@madie/madie-models";
+import { normalizeUserId } from "./reviewCommentVisibility";
 
 // replies count as comments, so a thread contributes the comment plus its replies
 export const countCommentThread = (comment: Comment): number =>
@@ -13,4 +14,34 @@ export const countComments = (
   (comments ?? []).reduce(
     (total, comment) => total + countCommentThread(comment),
     hasReviewNote ? 1 : 0
+  );
+
+export const isCommentUnread = (
+  comment: Comment,
+  currentUserId?: string
+): boolean => {
+  const userId = normalizeUserId(currentUserId);
+  return (
+    comment.content !== null &&
+    (!userId || normalizeUserId(comment.harpId) !== userId) &&
+    (!userId ||
+      !(comment.readBy ?? []).some(
+        (reader) => normalizeUserId(reader.harpId) === userId
+      ))
+  );
+};
+
+export const countUnreadComments = (
+  comments?: Comment[],
+  currentUserId?: string,
+  hasUnreadReviewNote?: boolean
+): number =>
+  (comments ?? []).reduce(
+    (total, comment) =>
+      total +
+      Number(isCommentUnread(comment, currentUserId)) +
+      (comment.replies ?? []).filter((reply) =>
+        isCommentUnread(reply, currentUserId)
+      ).length,
+    hasUnreadReviewNote ? 1 : 0
   );

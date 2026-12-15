@@ -125,7 +125,7 @@ import {
 } from "./components/reviewActions";
 import { default as useReviewComments } from "./hooks/useReviewComments";
 import { REVIEW_ACTIVE_STATUSES } from "./util/reviewReadiness";
-import { countComments } from "./util/commentCounts";
+import { countComments, countUnreadComments } from "./util/commentCounts";
 
 export {
   useServiceConfig,
@@ -215,6 +215,7 @@ export {
   CommentsFlyoutPanel,
   useReviewComments,
   countComments,
+  countUnreadComments,
   REVIEW_ACTIVE_STATUSES,
   getNewestMeasureInstance,
   exportMeasure,
