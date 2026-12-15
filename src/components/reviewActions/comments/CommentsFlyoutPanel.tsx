@@ -339,13 +339,17 @@ const CommentsFlyoutPanel = ({
         ? item
         : newest
     );
+    const oversizedComment = [...commentItems].reverse().find((item) => {
+      const top = contentTop(item);
+      const bottom = contentBottom(item);
+      return bottom - top > visibleHeight;
+    });
     const newestCommentTop = contentTop(newestComment);
     const newestCommentBottom = contentBottom(newestComment);
-    const newestCommentHeight = newestCommentBottom - newestCommentTop;
     const conversationHeight = lastCommentBottom - firstCommentTop;
 
-    if (newestCommentHeight > visibleHeight) {
-      scrollTo(newestCommentTop);
+    if (oversizedComment) {
+      scrollTo(contentTop(oversizedComment));
     } else if (conversationHeight <= visibleHeight) {
       scrollTo(firstCommentTop);
     } else {
@@ -385,9 +389,13 @@ const CommentsFlyoutPanel = ({
   const toggleSubSection = (
     section: string,
     key: string,
-    expanded: boolean
+    expanded: boolean,
+    location?: CommentSectionLocation
   ) => {
     setSelectedSubSectionKey(key);
+    if (location) {
+      setCommentTarget(location);
+    }
     setExpandedSubSection(expanded ? { section, key } : null);
     if (expanded && expandedSubSection?.section !== section) {
       setExpandedSections((sections) => [
@@ -400,13 +408,18 @@ const CommentsFlyoutPanel = ({
   };
 
   const handleAddComment = () => {
-    if (mainSection && activeSubSectionKey) {
-      setExpandedSections([mainSection]);
+    const targetKey = subSectionKey(
+      commentTarget.activeMainSection,
+      commentTarget.activeSubSection,
+      commentTarget.activeSubSectionId
+    );
+    if (commentTarget.activeMainSection) {
+      setExpandedSections([commentTarget.activeMainSection]);
       setExpandedSubSection({
-        section: mainSection,
-        key: activeSubSectionKey,
+        section: commentTarget.activeMainSection,
+        key: targetKey,
       });
-      setSelectedSubSectionKey(activeSubSectionKey);
+      setSelectedSubSectionKey(targetKey);
     }
 
     const newComment: Comment = {
@@ -642,7 +655,8 @@ const CommentsFlyoutPanel = ({
                   toggleSubSection(
                     GENERAL_SECTION,
                     subSectionKey(GENERAL_SECTION, "Review"),
-                    expanded
+                    expanded,
+                    GENERAL_REVIEW_LOCATION
                   )
                 }
               >
@@ -723,7 +737,11 @@ const CommentsFlyoutPanel = ({
                         highlighted={selectedSubSectionKey === key}
                         expanded={expandedSubSection?.key === key}
                         onToggle={(expanded) =>
-                          toggleSubSection(section.name, key, expanded)
+                          toggleSubSection(section.name, key, expanded, {
+                            activeMainSection: section.name,
+                            activeSubSection: subSectionItem.name,
+                            activeSubSectionId: subSectionItem.id,
+                          })
                         }
                         data-testid={
                           key === activeSubSectionKey

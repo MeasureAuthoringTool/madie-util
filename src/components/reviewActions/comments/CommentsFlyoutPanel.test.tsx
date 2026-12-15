@@ -1446,6 +1446,15 @@ describe("CommentsFlyoutPanel", () => {
           setElementBounds(screen.getByTestId("comment-latest"), 450, 950),
         expected: 350,
       },
+      {
+        case: "an oversized older comment",
+        comments: twoComments,
+        bounds: () => {
+          setElementBounds(screen.getByTestId("comment-first"), 200, 700);
+          setElementBounds(screen.getByTestId("comment-latest"), 900, 960);
+        },
+        expected: 100,
+      },
     ])("positions $case", ({ comments, bounds, expected }) => {
       renderPanel(comments);
       const scrollContainer = prepareScrollContainer();
@@ -1525,6 +1534,32 @@ describe("CommentsFlyoutPanel", () => {
           edited: false,
         })
       );
+    });
+
+    it("adds to and expands the selected sub-section instead of the page sub-section", () => {
+      const onAddComment = jest.fn();
+      renderPanel({
+        onAddComment,
+        comments: [commentOn("Details", "Name, Version & ID")],
+      });
+
+      userEvent.click(screen.getByText("Details"));
+      userEvent.click(screen.getByText("Name, Version & ID"));
+      userEvent.type(
+        screen.getByTestId("comments-flyout-input"),
+        "<p>For Details</p>"
+      );
+      userEvent.click(screen.getByTestId("comments-flyout-add"));
+
+      expect(onAddComment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mainSection: "Details",
+          subSection: "Name, Version & ID",
+          content: "<p>For Details</p>",
+        })
+      );
+      expect(rowFor("Name, Version & ID")).toHaveClass("Mui-expanded");
+      expect(rowFor("Criteria 1")).not.toHaveClass("Mui-expanded");
     });
 
     it("clears the field and disables both buttons afterwards", () => {
