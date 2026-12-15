@@ -230,11 +230,15 @@ export default function useReviewComments(
         await reviewApi.markRead(entityId, ids);
         if (isMounted.current && currentReadContext.current === readContext) {
           reviewChangeCount.current += 1;
+          const readAt = new Date().toISOString();
           const markRead = (comment: Comment): Comment =>
             ids.includes(comment.id) && isCommentUnread(comment, currentUserId)
               ? {
                   ...comment,
-                  readByUsers: [...(comment.readByUsers ?? []), currentUserId],
+                  readBy: [
+                    ...(comment.readBy ?? []),
+                    { harpId: currentUserId, readAt },
+                  ],
                 }
               : comment;
           setReview(
@@ -367,7 +371,7 @@ export default function useReviewComments(
               isSameComment(existing, comment)
                 ? {
                     ...comment,
-                    readByUsers: existing.readByUsers,
+                    readBy: existing.readBy,
                     replies: existing.replies,
                   }
                 : existing
@@ -392,7 +396,7 @@ export default function useReviewComments(
         changeReplies(parent, (replies) =>
           replies.map((existing) =>
             isSameComment(existing, reply)
-              ? { ...reply, readByUsers: existing.readByUsers }
+              ? { ...reply, readBy: existing.readBy }
               : existing
           )
         )

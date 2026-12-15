@@ -503,9 +503,13 @@ describe("CommentsFlyoutPanel", () => {
       const parent = {
         ...commentOn(mainSection, subSection),
         id: "parent",
-        readByUsers: ["user1"],
+        readBy: [{ harpId: "user1", readAt: "2026-12-02T00:00:00Z" }],
         replies: [
-          { id: "reply", content: "Already read", readByUsers: ["user1"] },
+          {
+            id: "reply",
+            content: "Already read",
+            readBy: [{ harpId: "user1", readAt: "2026-12-02T00:00:00Z" }],
+          },
         ],
       };
       const markRead = jest.fn();
@@ -2039,16 +2043,22 @@ describe("CommentsFlyoutPanel", () => {
               {
                 ...commentOn("Details", "Name, Version & ID"),
                 id: "read-parent",
-                readByUsers: ["user1"],
+                readBy: [{ harpId: "user1", readAt: "2026-12-02T00:00:00Z" }],
                 replies: [
                   { id: "unread-reply", content: "new" },
-                  { id: "read-reply", content: "old", readByUsers: ["user1"] },
+                  {
+                    id: "read-reply",
+                    content: "old",
+                    readBy: [
+                      { harpId: "user1", readAt: "2026-12-02T00:00:00Z" },
+                    ],
+                  },
                 ],
               },
               {
                 ...commentOn("Details", "Model & Measurement Period"),
                 id: "read-other",
-                readByUsers: ["user1"],
+                readBy: [{ harpId: "user1", readAt: "2026-12-02T00:00:00Z" }],
               },
               { ...commentOn("CQL Editor", "CQL Editor"), id: "unread-parent" },
             ]}
@@ -2113,7 +2123,7 @@ describe("CommentsFlyoutPanel", () => {
             comments={[
               {
                 ...commentOn("Details", "Name, Version & ID"),
-                readByUsers: ["user1"],
+                readBy: [{ harpId: "user1", readAt: "2026-12-02T00:00:00Z" }],
               },
             ]}
           />

@@ -17,8 +17,7 @@ export const countComments = (
   );
 
 export const isCommentUnread = (
-  // Service read receipts include timestamps; older frontend models expose only IDs.
-  comment: Comment & { readBy?: Array<{ harpId: string; readAt?: string }> },
+  comment: Comment,
   currentUserId?: string
 ): boolean => {
   const userId = normalizeUserId(currentUserId);
@@ -26,12 +25,9 @@ export const isCommentUnread = (
     comment.content !== null &&
     (!userId || normalizeUserId(comment.harpId) !== userId) &&
     (!userId ||
-      (!(comment.readByUsers ?? []).some(
-        (reader) => normalizeUserId(reader) === userId
-      ) &&
-        !(comment.readBy ?? []).some(
-          (reader) => normalizeUserId(reader.harpId) === userId
-        )))
+      !(comment.readBy ?? []).some(
+        (reader) => normalizeUserId(reader.harpId) === userId
+      ))
   );
 };
 

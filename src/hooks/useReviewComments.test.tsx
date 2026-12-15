@@ -77,9 +77,16 @@ describe("useReviewComments", () => {
     async (entityType) => {
       const unreadReply = { ...existing, id: "reply" };
       const hidden = { ...existing, id: "hidden" };
+      const previousReceipt = {
+        harpId: "another-user",
+        readAt: "2026-12-01T00:00:00Z",
+      };
       const loaded = {
         ...measureReview,
-        comments: [{ ...existing, replies: [unreadReply] }, hidden],
+        comments: [
+          { ...existing, readBy: [previousReceipt], replies: [unreadReply] },
+          hidden,
+        ],
       };
       mockMeasureApi.getMeasureReview.mockResolvedValue(loaded);
       mockLibraryApi.getCqlLibraryReview.mockResolvedValue(loaded);
@@ -103,7 +110,7 @@ describe("useReviewComments", () => {
           existing,
         ]);
       });
-      expect(result.current.comments[0].readByUsers).toBeUndefined();
+      expect(result.current.comments[0].readBy).toEqual([previousReceipt]);
       await act(() => result.current.markCommentsRead([existing]));
       expect(api.markCommentsRead).toHaveBeenCalledTimes(1);
       expect(api.markCommentsRead).toHaveBeenCalledWith("m1", ["c1", "reply"]);
@@ -111,11 +118,14 @@ describe("useReviewComments", () => {
         finish();
         await saving;
       });
-      expect(result.current.comments[0].readByUsers).toEqual(["user1"]);
-      expect(result.current.comments[0].replies[0].readByUsers).toEqual([
-        "user1",
+      expect(result.current.comments[0].readBy).toEqual([
+        previousReceipt,
+        { harpId: "user1", readAt: expect.any(String) },
       ]);
-      expect(result.current.comments[1].readByUsers).toBeUndefined();
+      expect(result.current.comments[0].replies[0].readBy).toEqual([
+        { harpId: "user1", readAt: expect.any(String) },
+      ]);
+      expect(result.current.comments[1].readBy).toBeUndefined();
       await act(() =>
         result.current.markCommentsRead(result.current.comments.slice(0, 1))
       );
@@ -134,9 +144,11 @@ describe("useReviewComments", () => {
       expect(await result.current.markCommentsRead([existing])).toBe(false);
     });
     expect(onError).toHaveBeenCalledWith(COMMENT_READ_ERROR);
-    expect(result.current.comments[0].readByUsers).toBeUndefined();
+    expect(result.current.comments[0].readBy).toBeUndefined();
     await act(() => result.current.markCommentsRead([existing]));
-    expect(result.current.comments[0].readByUsers).toEqual(["user1"]);
+    expect(result.current.comments[0].readBy).toEqual([
+      { harpId: "user1", readAt: expect.any(String) },
+    ]);
   });
 
   it("ignores read responses for an entity the user has left", async () => {
@@ -166,7 +178,7 @@ describe("useReviewComments", () => {
       finish();
       await saving;
     });
-    expect(result.current.comments[0].readByUsers).toBeUndefined();
+    expect(result.current.comments[0].readBy).toBeUndefined();
   });
 
   it.each(["measure", "library"] as const)(
@@ -494,13 +506,14 @@ describe("useReviewComments", () => {
 
     it("preserves newer read markers when editing comments and replies", async () => {
       const originalReply = reply("r1", "<p>reply</p>");
+      const readBy = [{ harpId: "reader", readAt: "2026-12-02T00:00:00Z" }];
       const result = await loadThenServe({
         ...measureReview,
         comments: [
           {
             ...existing,
-            readByUsers: ["reader"],
-            replies: [{ ...originalReply, readByUsers: ["reader"] }],
+            readBy,
+            replies: [{ ...originalReply, readBy }],
           },
         ],
       });
@@ -508,7 +521,7 @@ describe("useReviewComments", () => {
       await act(() =>
         result.current.updateComment({ ...existing, content: "<p>edited</p>" })
       );
-      expect(result.current.comments[0].readByUsers).toEqual(["reader"]);
+      expect(result.current.comments[0].readBy).toEqual(readBy);
       mockMeasureApi.getMeasureReview.mockResolvedValue(result.current.review);
       await act(() =>
         result.current.updateReply(existing, {
@@ -516,9 +529,7 @@ describe("useReviewComments", () => {
           content: "<p>edited reply</p>",
         })
       );
-      expect(result.current.comments[0].replies[0].readByUsers).toEqual([
-        "reader",
-      ]);
+      expect(result.current.comments[0].replies[0].readBy).toEqual(readBy);
     });
 
     it("adds a reply next to replies other users saved meanwhile", async () => {

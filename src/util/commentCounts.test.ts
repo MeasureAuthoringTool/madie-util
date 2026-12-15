@@ -55,10 +55,16 @@ describe("commentCounts", () => {
     const comments: Comment[] = [
       {
         id: "read",
-        readByUsers: [" User1 "],
+        readBy: [{ harpId: " User1 ", readAt: "2026-12-02T00:00:00Z" }],
         replies: [
-          { id: "unread-reply", readByUsers: ["user2"] },
-          { id: "read-reply", readByUsers: ["USER1"] },
+          {
+            id: "unread-reply",
+            readBy: [{ harpId: "user2", readAt: "2026-12-02T00:00:00Z" }],
+          },
+          {
+            id: "read-reply",
+            readBy: [{ harpId: "USER1", readAt: "2026-12-02T00:00:00Z" }],
+          },
         ],
       },
       { id: "unread", replies: [{ id: "another-reply" }] },
