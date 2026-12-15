@@ -63,7 +63,7 @@
     "webpack-config-single-spa-react": "^4.0.0",
     "webpack-config-single-spa-react-ts": "^4.0.0",
     "webpack-config-single-spa-ts": "^4.0.0",
-    "webpack-dev-server": "^4.0.0",
+    "webpack-dev-server": "^6.2.1",
     "webpack-merge": "^5.8.0"
   },
   "dependencies": {
@@ -72,7 +72,7 @@
     "@iconify-icon/react": "^2.3.0",
     "@madie/cql-antlr-parser": "^1.0.14",
     "@madie/madie-design-system": "^1.2.105",
-    "@madie/madie-models": "^1.4.89",
+    "@madie/madie-models": "^1.4.92",
     "@mui/icons-material": "^6.1.0",
     "@mui/material": "^6.1.0",
     "@mui/system": "^6.1.0",

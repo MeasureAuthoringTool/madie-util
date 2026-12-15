@@ -12,7 +12,7 @@ import {
   ValueSet as FhirValueSet,
 } from "fhir/r4";
 import { CqmMeasure, CQL, ValueSet as QdmValueSet } from "cqm-models";
-import { ManifestExpansion } from "@madie/madie-models";
+import { ManifestExpansion, DraftValueSetOverride } from "@madie/madie-models";
 import { getOidFromString } from "../util/terminologyUtils";
 
 export interface Page<T> {
@@ -189,14 +189,15 @@ export type ValueSetSearchParams = {
   url?: string;
   release?: string;
   version?: string;
+  includeDraft?: boolean;
 };
 
 export type FhirValueSetSearchParams = {
   url: string;
+  includeDraft?: boolean;
 };
 
 type QdmValueSetsSearchCriteria = {
-  includeDraft: boolean;
   activeOnly: string;
   manifestExpansion: ManifestExpansion;
   valueSetParams: ValueSetSearchParams[];
@@ -204,7 +205,6 @@ type QdmValueSetsSearchCriteria = {
 
 type FhirValueSetsSearchCriteria = {
   profile: string;
-  includeDraft: string;
   activeOnly: string;
   manifestExpansion?: ManifestExpansion;
   includeExpansion: boolean;
@@ -231,11 +231,23 @@ export class TerminologyServiceApi {
 
   async getExpansion(
     valueSetParams: FhirValueSetSearchParams[],
-    manifestExpansion?: ManifestExpansion
+    manifestExpansion?: ManifestExpansion,
+    draftValueSetOverrides: DraftValueSetOverride[] = []
   ): Promise<FhirValueSet[]> {
     const cleanedParams: FhirValueSetSearchParams[] = (valueSetParams ?? [])
       .filter((param) => !!param?.url)
-      .map((param) => ({ url: cleanValueSetUrl(param.url) }))
+      .map((param) => {
+        const url = cleanValueSetUrl(param.url);
+        return {
+          url,
+          includeDraft: this.shouldIncludeDraft(
+            url,
+            draftValueSetOverrides,
+            manifestExpansion,
+            "url"
+          ),
+        };
+      })
       .filter((param) => !!param.url);
     if (!cleanedParams.length) {
       return [];
@@ -243,7 +255,6 @@ export class TerminologyServiceApi {
 
     const searchCriteria: FhirValueSetsSearchCriteria = {
       profile: "",
-      includeDraft: "true",
       activeOnly: manifestExpansion ? "true" : "false",
       manifestExpansion: manifestExpansion,
       includeExpansion: true,
@@ -284,7 +295,8 @@ export class TerminologyServiceApi {
 
   async getValueSetsExpansionForBundle(
     measureBundle: Bundle,
-    manifestExpansion?: ManifestExpansion
+    manifestExpansion?: ManifestExpansion,
+    draftValueSetOverrides: DraftValueSetOverride[] = []
   ): Promise<FhirValueSet[]> {
     if (!measureBundle) {
       return [];
@@ -301,7 +313,9 @@ export class TerminologyServiceApi {
     );
 
     const results = await Promise.all(
-      batches.map((batch) => this.getExpansion(batch, manifestExpansion))
+      batches.map((batch) =>
+        this.getExpansion(batch, manifestExpansion, draftValueSetOverrides)
+      )
     );
 
     return results.flat();
@@ -320,7 +334,8 @@ export class TerminologyServiceApi {
   async getQdmValueSetsExpansion(
     cqmMeasure: CqmMeasure,
     manifestExpansion: ManifestExpansion,
-    signal: AbortSignal
+    signal: AbortSignal,
+    draftValueSetOverrides: DraftValueSetOverride[] = []
   ): Promise<QdmValueSet[]> {
     if (!cqmMeasure) {
       return null;
@@ -342,7 +357,12 @@ export class TerminologyServiceApi {
 
     const results = await Promise.all(
       batches.map((batch) =>
-        this.getQdmExpansionBatch(batch, manifestExpansion, signal)
+        this.getQdmExpansionBatch(
+          batch,
+          manifestExpansion,
+          signal,
+          draftValueSetOverrides
+        )
       )
     );
 
@@ -352,13 +372,21 @@ export class TerminologyServiceApi {
   private async getQdmExpansionBatch(
     valueSetParams: ValueSetSearchParams[],
     manifestExpansion: ManifestExpansion,
-    signal: AbortSignal
+    signal: AbortSignal,
+    draftValueSetOverrides: DraftValueSetOverride[]
   ): Promise<QdmValueSet[]> {
     const searchCriteria: QdmValueSetsSearchCriteria = {
-      includeDraft: true,
       activeOnly: manifestExpansion ? "true" : "false",
       manifestExpansion: manifestExpansion,
-      valueSetParams: valueSetParams,
+      valueSetParams: valueSetParams.map((param) => ({
+        ...param,
+        includeDraft: this.shouldIncludeDraft(
+          param.oid,
+          draftValueSetOverrides,
+          manifestExpansion,
+          "oid"
+        ),
+      })),
     };
 
     try {
@@ -395,6 +423,21 @@ export class TerminologyServiceApi {
       }
       throw new Error(message);
     }
+  }
+
+  private shouldIncludeDraft(
+    valueSetIdentifier: string,
+    draftValueSetOverrides: DraftValueSetOverride[],
+    manifestExpansion: ManifestExpansion,
+    identifierType: "oid" | "url"
+  ): boolean {
+    if (!manifestExpansion) {
+      return true;
+    }
+
+    return draftValueSetOverrides.some(
+      (override) => override[identifierType] === valueSetIdentifier
+    );
   }
 
   getValueSetsOIDsFromCqmMeasure(
