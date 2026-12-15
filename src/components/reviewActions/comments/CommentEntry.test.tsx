@@ -27,6 +27,42 @@ const comment = {
 };
 
 describe("CommentEntry", () => {
+  it("selects content by click, Enter or Space without selecting nested actions or links", () => {
+    const onSelect = jest.fn();
+    const selectableComment = {
+      ...comment,
+      content:
+        '<p>Casing is intentional. <a href="#reference">Reference</a></p>',
+    };
+    render(
+      <CommentEntry
+        comment={selectableComment}
+        canEdit
+        onReply={jest.fn()}
+        onSelect={onSelect}
+      />
+    );
+    userEvent.click(screen.getByText(/Casing is intentional/));
+    const selection = screen.getByRole("button", {
+      name: "View comment by user1",
+    });
+    selection.focus();
+    userEvent.keyboard("{Enter} ");
+    expect(onSelect).toHaveBeenCalledTimes(3);
+    expect(onSelect).toHaveBeenLastCalledWith(selectableComment);
+    onSelect.mockClear();
+
+    userEvent.click(screen.getByRole("link", { name: "Reference" }));
+    userEvent.click(screen.getByTestId("comment-reply-c1"));
+    userEvent.click(screen.getByTestId("comment-more-actions-c1"));
+    userEvent.click(screen.getByTestId("comment-edit-c1"));
+    userEvent.type(screen.getByTestId("comment-editor-c1"), " updated");
+    userEvent.click(screen.getByTestId("comment-edit-save-c1"));
+    userEvent.click(screen.getByTestId("comment-more-actions-c1"));
+    userEvent.click(screen.getByTestId("comment-delete-c1"));
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it("shows the author, the timestamp and the text", () => {
     render(<CommentEntry comment={comment} />);
 
