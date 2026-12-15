@@ -139,7 +139,10 @@ const prepareScrollContainer = () => {
   const container = document.querySelector<HTMLElement>(
     ".comments-flyout-panel-sections"
   );
-  Object.defineProperty(container, "clientHeight", { value: 400 });
+  Object.defineProperty(container, "clientHeight", {
+    configurable: true,
+    value: 400,
+  });
   container.scrollTo = jest.fn(({ top = 0 }: ScrollToOptions) => {
     container.scrollTop = top;
   });
@@ -1422,6 +1425,38 @@ describe("CommentsFlyoutPanel", () => {
         expected: 240,
       },
       {
+        case: "an empty subsection already below the view",
+        comments: [],
+        bounds: () => {
+          const scrollContainer = prepareScrollContainer();
+          scrollContainer.scrollTop = 100;
+          setElementBounds(
+            rowFor("Criteria 1").querySelector(
+              ".comments-flyout-panel-subsection-summary"
+            ),
+            50,
+            90
+          );
+        },
+        expected: 50,
+      },
+      {
+        case: "an empty subsection already in view",
+        comments: [],
+        bounds: () => {
+          const scrollContainer = prepareScrollContainer();
+          scrollContainer.scrollTop = 300;
+          setElementBounds(
+            rowFor("Criteria 1").querySelector(
+              ".comments-flyout-panel-subsection-summary"
+            ),
+            400,
+            440
+          );
+        },
+        expected: undefined,
+      },
+      {
         case: "a fitting conversation",
         comments: twoComments,
         bounds: () => {
@@ -1462,10 +1497,51 @@ describe("CommentsFlyoutPanel", () => {
 
       fireEvent.transitionEnd(scrollContainer);
 
-      expect(scrollContainer.scrollTo).toHaveBeenCalledWith({
-        top: expected,
-        behavior: "smooth",
+      if (expected === undefined) {
+        expect(scrollContainer.scrollTo).not.toHaveBeenCalled();
+      } else {
+        expect(scrollContainer.scrollTo).toHaveBeenCalledWith({
+          top: expected,
+          behavior: "smooth",
+        });
+      }
+    });
+
+    it("does not position when the selected subsection has no matching row", () => {
+      renderPanel([]);
+      const scrollContainer = prepareScrollContainer();
+      rowFor("Criteria 1").classList.remove(
+        "comments-flyout-panel-subsection--current"
+      );
+
+      fireEvent.transitionEnd(scrollContainer);
+
+      expect(scrollContainer.scrollTo).not.toHaveBeenCalled();
+    });
+
+    it("does not position when the visible region has no height", () => {
+      renderPanel([]);
+      const scrollContainer = prepareScrollContainer();
+      Object.defineProperty(scrollContainer, "clientHeight", {
+        configurable: true,
+        value: 0,
       });
+
+      fireEvent.transitionEnd(scrollContainer);
+
+      expect(scrollContainer.scrollTo).not.toHaveBeenCalled();
+    });
+
+    it("does not position an empty subsection with no summary element", () => {
+      renderPanel([]);
+      const scrollContainer = prepareScrollContainer();
+      rowFor("Criteria 1")
+        .querySelector(".comments-flyout-panel-subsection-summary")
+        .remove();
+
+      fireEvent.transitionEnd(scrollContainer);
+
+      expect(scrollContainer.scrollTo).not.toHaveBeenCalled();
     });
 
     it("positions a newly rendered reply by activity date", async () => {
