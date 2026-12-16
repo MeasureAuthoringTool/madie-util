@@ -215,6 +215,21 @@ describe("MeasureServiceApi admin coverage", () => {
     );
   });
 
+  it("fetches draft value set overrides for a measure", async () => {
+    const overrides = [
+      { oid: "1.2.3.4", url: "http://example.org/vs", name: "Draft VS" },
+    ];
+    mockedAxios.get.mockResolvedValue({ data: overrides });
+
+    const result = await api.getDraftValueSetOverrides("m1");
+
+    expect(result).toEqual(overrides);
+    expect(mockedAxios.get).toHaveBeenCalledWith(
+      `${mockBaseUrl}/measures/m1/draft-value-set-overrides`,
+      expect.objectContaining({ headers: expect.any(Object) })
+    );
+  });
+
   it("fetchMeasure throws error for invalid id", async () => {
     mockedAxios.get.mockRejectedValue(new Error("fail"));
     await expect(api.fetchMeasure("badid")).rejects.toThrow();

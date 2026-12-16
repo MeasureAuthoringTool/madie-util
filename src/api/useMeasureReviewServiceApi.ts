@@ -6,6 +6,45 @@ import { MeasureReview } from "@madie/madie-models";
 export class MeasureReviewServiceApi {
   constructor(private baseUrl: string, private getAccessToken: () => string) {}
 
+  async isReviewNoteRead(
+    measureId: string,
+    markedForReviewAt: string
+  ): Promise<boolean> {
+    const response = await axios.get<boolean>(
+      `${this.baseUrl}/measures/${measureId}/review/ready-note/read`,
+      {
+        params: { markedForReviewAt },
+        headers: { Authorization: `Bearer ${this.getAccessToken()}` },
+      }
+    );
+    return response.data;
+  }
+
+  async markReviewNoteRead(
+    measureId: string,
+    markedForReviewAt: string
+  ): Promise<void> {
+    await axios.post(
+      `${this.baseUrl}/measures/${measureId}/review/ready-note/read`,
+      null,
+      {
+        params: { markedForReviewAt },
+        headers: { Authorization: `Bearer ${this.getAccessToken()}` },
+      }
+    );
+  }
+
+  async markCommentsRead(
+    measureId: string,
+    commentIds: string[]
+  ): Promise<void> {
+    await axios.post(
+      `${this.baseUrl}/measures/${measureId}/review/comments/read`,
+      commentIds,
+      { headers: { Authorization: `Bearer ${this.getAccessToken()}` } }
+    );
+  }
+
   async createMeasureReview(
     measureId: string,
     review: MeasureReview

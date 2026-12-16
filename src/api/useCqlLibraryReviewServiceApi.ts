@@ -6,6 +6,45 @@ import { CqlLibraryReview } from "@madie/madie-models";
 export class CqlLibraryReviewServiceApi {
   constructor(private baseUrl: string, private getAccessToken: () => string) {}
 
+  async isReviewNoteRead(
+    libraryId: string,
+    markedForReviewAt: string
+  ): Promise<boolean> {
+    const response = await axios.get<boolean>(
+      `${this.baseUrl}/cql-libraries/${libraryId}/review/ready-note/read`,
+      {
+        params: { markedForReviewAt },
+        headers: { Authorization: `Bearer ${this.getAccessToken()}` },
+      }
+    );
+    return response.data;
+  }
+
+  async markReviewNoteRead(
+    libraryId: string,
+    markedForReviewAt: string
+  ): Promise<void> {
+    await axios.post(
+      `${this.baseUrl}/cql-libraries/${libraryId}/review/ready-note/read`,
+      null,
+      {
+        params: { markedForReviewAt },
+        headers: { Authorization: `Bearer ${this.getAccessToken()}` },
+      }
+    );
+  }
+
+  async markCommentsRead(
+    libraryId: string,
+    commentIds: string[]
+  ): Promise<void> {
+    await axios.post(
+      `${this.baseUrl}/cql-libraries/${libraryId}/review/comments/read`,
+      commentIds,
+      { headers: { Authorization: `Bearer ${this.getAccessToken()}` } }
+    );
+  }
+
   async createCqlLibraryReview(
     libraryId: string,
     review: CqlLibraryReview

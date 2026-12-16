@@ -36,6 +36,9 @@ import {
   type CodeSystem,
   CodeSystemJobStatus,
   type CodeSystemJobState,
+  FailedCodeSystemStatus,
+  type FailedCodeSystem,
+  type FailedCodeSystemRun,
   type CreateCodeSystemRequest,
   type Version,
   type ValueSetSearchParams,
@@ -123,7 +126,7 @@ import {
 } from "./components/reviewActions";
 import { default as useReviewComments } from "./hooks/useReviewComments";
 import { REVIEW_ACTIVE_STATUSES } from "./util/reviewReadiness";
-import { countComments } from "./util/commentCounts";
+import { countComments, countUnreadComments } from "./util/commentCounts";
 
 export {
   useServiceConfig,
@@ -152,6 +155,9 @@ export {
   CodeSystem,
   CodeSystemJobStatus,
   CodeSystemJobState,
+  FailedCodeSystemStatus,
+  FailedCodeSystem,
+  FailedCodeSystemRun,
   CreateCodeSystemRequest,
   Version,
   useMeasureServiceApi,
@@ -211,6 +217,7 @@ export {
   CommentsFlyoutPanel,
   useReviewComments,
   countComments,
+  countUnreadComments,
   REVIEW_ACTIVE_STATUSES,
   getNewestMeasureInstance,
   exportMeasure,
