@@ -86,7 +86,7 @@ describe("View Human Readable Modal component", () => {
       screen.queryByRole("radio", { checked: true })
     ).not.toBeInTheDocument();
     const exportButton = screen.getByTestId("human-readable-export-button");
-    expect(exportButton).toBeDisabled();
+    expect(exportButton).toHaveProperty("disabled", true);
 
     userEvent.click(screen.getByTestId("publishable-export-option"));
     userEvent.click(exportButton);
@@ -110,5 +110,24 @@ describe("View Human Readable Modal component", () => {
     userEvent.click(screen.getByTestId("executable-export-option"));
     userEvent.click(screen.getByTestId("human-readable-export-button"));
     expect(exportMeasure).toHaveBeenCalledWith("Info");
+  });
+
+  it("should clear the selected export type when reopened", async () => {
+    const modal = (open: boolean) => (
+      <ViewHRModal
+        open={open}
+        onClose={onCloseFn}
+        exportMeasure={exportMeasure}
+        measureId="testMeasureId"
+      />
+    );
+    const { rerender } = render(modal(true));
+    userEvent.click(screen.getByRole("radio", { name: "Executable Export" }));
+    expect(screen.getByRole("radio", { checked: true })).toBeInTheDocument();
+    rerender(modal(false));
+    rerender(modal(true));
+    expect(
+      screen.queryByRole("radio", { checked: true })
+    ).not.toBeInTheDocument();
   });
 });

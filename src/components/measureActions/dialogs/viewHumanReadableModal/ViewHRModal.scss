@@ -44,14 +44,6 @@
     border-radius: 8px;
     cursor: pointer;
 
-    &.selected {
-      border-color: #1976d2;
-
-      .MuiFormControlLabel-label {
-        font-weight: 600;
-      }
-    }
-
     .MuiFormControlLabel-root {
       margin: 0;
     }
@@ -66,6 +58,14 @@
     p {
       padding-left: 42px;
       font-size: 13px;
+    }
+
+    &.selected {
+      border-color: #1976d2;
+
+      .MuiFormControlLabel-label {
+        font-weight: 600;
+      }
     }
   }
 }

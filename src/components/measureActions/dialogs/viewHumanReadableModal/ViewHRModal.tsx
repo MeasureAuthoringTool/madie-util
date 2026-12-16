@@ -70,6 +70,10 @@ export default function ViewHRModal(props: ModalProps) {
   );
 
   useEffect(() => {
+    if (open) {
+      setExportType("");
+      setExporting(false);
+    }
     getHumanReadable(measureId, open);
   }, [measureId, open]);
 
@@ -99,13 +103,6 @@ export default function ViewHRModal(props: ModalProps) {
         open,
         maxWidth: "lg",
         fullWidth: true,
-        // reset after the modal closes so the next open has no option selected
-        TransitionProps: {
-          onExited: () => {
-            setExportType("");
-            setExporting(false);
-          },
-        },
       }}
       cancelButtonProps={{
         variant: "secondary",
