@@ -4,7 +4,14 @@ import {
   MadieSpinner,
 } from "@madie/madie-design-system/dist/react";
 import useMeasureServiceApi from "../../../../api/useMeasureServiceApi";
-import { DialogContent, Typography, Backdrop } from "@mui/material";
+import {
+  DialogContent,
+  Typography,
+  Backdrop,
+  FormControlLabel,
+  Radio,
+  RadioGroup,
+} from "@mui/material";
 import "./ViewHRModal.scss";
 interface ModalProps {
   open;
@@ -13,12 +20,29 @@ interface ModalProps {
   measureId;
 }
 
+const EXPORT_OPTIONS = [
+  {
+    type: "Executable Export",
+    description:
+      "An executable export bundles all measure and library resources necessary for an external system to execute the measure as intended",
+    detail: { elmErrorSeverity: "Info", bundleType: "export" },
+  },
+  {
+    type: "Publishable Export",
+    description:
+      "A publishable export provides a clean export of the measure designed for publication and distribution",
+    detail: { elmErrorSeverity: "Error", bundleType: "publish" },
+  },
+];
+
 export default function ViewHRModal(props: ModalProps) {
   const { open, onClose, exportMeasure, measureId } = props;
   const measureServiceApi = useRef(useMeasureServiceApi()).current;
   const [loading, setLoading] = useState(true);
   const [hr, setHr] = useState<string>();
   const [error, setError] = useState<string>();
+  const [exportType, setExportType] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   const getHumanReadable = useCallback(
     async (measureId, open) => {
@@ -49,6 +73,14 @@ export default function ViewHRModal(props: ModalProps) {
     getHumanReadable(measureId, open);
   }, [measureId, open]);
 
+  const handleExport = () => {
+    setExporting(true);
+
+    const { detail } = EXPORT_OPTIONS.find(({ type }) => type === exportType);
+    window.dispatchEvent(new CustomEvent("export-measure", { detail }));
+    exportMeasure(detail.elmErrorSeverity);
+  };
+
   return (
     <MadieDialog
       form
@@ -63,9 +95,17 @@ export default function ViewHRModal(props: ModalProps) {
       dialogProps={{
         id: "view-hr-modal",
         onClose,
+        onSubmit: handleExport,
         open,
         maxWidth: "lg",
         fullWidth: true,
+        // reset after the modal closes so the next open has no option selected
+        TransitionProps: {
+          onExited: () => {
+            setExportType("");
+            setExporting(false);
+          },
+        },
       }}
       cancelButtonProps={{
         variant: "secondary",
@@ -77,30 +117,7 @@ export default function ViewHRModal(props: ModalProps) {
         "data-testid": "human-readable-export-button",
         continueText: "Export",
         hidden: error,
-        popoverOptions: [
-          {
-            label: "Executable Export",
-            dataTestId: "executable-export-option",
-            toImplementFunction: () => {
-              const event = new CustomEvent("export-measure", {
-                detail: { elmErrorSeverity: "Info", bundleType: "export" },
-              });
-              window.dispatchEvent(event);
-              exportMeasure("Info");
-            },
-          },
-          {
-            label: "Publishable Export",
-            dataTestId: "publishable-export-option",
-            toImplementFunction: () => {
-              const event = new CustomEvent("export-measure", {
-                detail: { elmErrorSeverity: "Error", bundleType: "publish" },
-              });
-              window.dispatchEvent(event);
-              exportMeasure("Error");
-            },
-          },
-        ],
+        disabled: !exportType || exporting,
       }}
     >
       <DialogContent>
@@ -124,6 +141,48 @@ export default function ViewHRModal(props: ModalProps) {
             )}
           </Typography>
         </div>
+        {!error && (
+          <div className="hr-export-options">
+            <p id="hr-export-type-label" className="hr-export-heading">
+              Select a download option:
+            </p>
+            <p>Choose the type of export you want to download.</p>
+            <RadioGroup
+              row
+              aria-labelledby="hr-export-type-label"
+              value={exportType}
+              onChange={(e) => setExportType(e.target.value)}
+            >
+              {EXPORT_OPTIONS.map(({ type, description }) => {
+                const idBase = type.toLowerCase().replace(" ", "-");
+                return (
+                  <div
+                    key={type}
+                    role="presentation"
+                    data-testid={`${idBase}-option`}
+                    className={`hr-export-option${
+                      type === exportType ? " selected" : ""
+                    }`}
+                    onClick={() => setExportType(type)}
+                  >
+                    <FormControlLabel
+                      value={type}
+                      label={type}
+                      control={
+                        <Radio
+                          inputProps={{
+                            "aria-describedby": `${idBase}-details`,
+                          }}
+                        />
+                      }
+                    />
+                    <p id={`${idBase}-details`}>{description}</p>
+                  </div>
+                );
+              })}
+            </RadioGroup>
+          </div>
+        )}
       </DialogContent>
       <Backdrop
         sx={{ color: "#fff", zIndex: (theme) => theme.zIndex.drawer + 1 }}
