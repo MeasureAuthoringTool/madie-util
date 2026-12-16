@@ -77,6 +77,7 @@ const CommentEntry = ({
         isDeleted ? " comments-flyout-panel-comment--deleted" : ""
       }${selectable ? " comments-flyout-panel-comment--selectable" : ""}`}
       data-testid={testId("")}
+      data-comment-created-at={comment.createdAt ?? ""}
       onClick={(event) => {
         if (
           selectable &&
