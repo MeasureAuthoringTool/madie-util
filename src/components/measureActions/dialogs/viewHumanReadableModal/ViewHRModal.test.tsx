@@ -50,7 +50,7 @@ describe("View Human Readable Modal component", () => {
     expect(screen.getByTestId("hr-modal-container")).toBeInTheDocument();
     expect(screen.getByTestId("close-button")).toBeInTheDocument();
     expect(screen.getByText(/Close/i)).toBeInTheDocument();
-    expect(screen.getByText(/Export/i)).toBeInTheDocument();
+    expect(screen.getByText("Export")).toBeInTheDocument();
   });
 
   it("should still display human readable modal when it has error", async () => {
@@ -73,23 +73,61 @@ describe("View Human Readable Modal component", () => {
     expect(onCloseFn).toHaveBeenCalled();
   });
 
-  it("should call exportMeasure for publishing when the export button is clicked", async () => {
+  it("should export the selected Publishable Export only once", async () => {
+    const exportListener = jest.fn();
+    window.addEventListener("export-measure", exportListener);
     renderComponent();
-    userEvent.click(screen.getByText(/Export/i));
-    const exportForPublishingButton = await screen.findByRole("button", {
-      name: "Publishable Export",
-    });
-    userEvent.click(exportForPublishingButton);
+    expect(
+      screen.getByText(
+        "A publishable export provides a clean export of the measure designed for publication and distribution"
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("radio", { checked: true })
+    ).not.toBeInTheDocument();
+    const exportButton = screen.getByTestId("human-readable-export-button");
+    expect(exportButton).toHaveProperty("disabled", true);
+
+    userEvent.click(screen.getByTestId("publishable-export-option"));
+    userEvent.click(exportButton);
+    userEvent.click(exportButton);
+    expect(exportMeasure).toHaveBeenCalledTimes(1);
     expect(exportMeasure).toHaveBeenCalledWith("Error");
+    expect(exportListener.mock.calls[0][0].detail).toEqual({
+      elmErrorSeverity: "Error",
+      bundleType: "publish",
+    });
+    window.removeEventListener("export-measure", exportListener);
   });
 
-  it("should call exportMeasure when the export button is clicked", async () => {
+  it("should export the selected Executable Export", async () => {
     renderComponent();
-    userEvent.click(screen.getByText(/Export/i));
-    const exportButton = await screen.findByRole("button", {
-      name: "Executable Export",
-    });
-    userEvent.click(exportButton);
+    expect(
+      screen.getByText(
+        "An executable export bundles all measure and library resources necessary for an external system to execute the measure as intended"
+      )
+    ).toBeInTheDocument();
+    userEvent.click(screen.getByTestId("executable-export-option"));
+    userEvent.click(screen.getByTestId("human-readable-export-button"));
     expect(exportMeasure).toHaveBeenCalledWith("Info");
+  });
+
+  it("should clear the selected export type when reopened", async () => {
+    const modal = (open: boolean) => (
+      <ViewHRModal
+        open={open}
+        onClose={onCloseFn}
+        exportMeasure={exportMeasure}
+        measureId="testMeasureId"
+      />
+    );
+    const { rerender } = render(modal(true));
+    userEvent.click(screen.getByRole("radio", { name: "Executable Export" }));
+    expect(screen.getByRole("radio", { checked: true })).toBeInTheDocument();
+    rerender(modal(false));
+    rerender(modal(true));
+    expect(
+      screen.queryByRole("radio", { checked: true })
+    ).not.toBeInTheDocument();
   });
 });
