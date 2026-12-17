@@ -1,16 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ClickAwayListener,
-  Grow,
-  IconButton,
-  MenuItem,
-  MenuList,
-  Paper,
-  Popper,
-} from "@mui/material";
+import React, { useCallback, useEffect, useState } from "react";
+import { IconButton } from "@mui/material";
 import Tooltip from "@mui/material/Tooltip";
 import { Measure } from "@madie/madie-models";
 import { Upload } from "lucide-react";
+import ExportMeasureDialog, {
+  ExportType,
+} from "../../dialogs/exportMeasureDialog/ExportMeasureDialog";
 
 interface PropTypes {
   measures: Measure[];
@@ -26,8 +21,6 @@ export default function ExportAction(props: PropTypes) {
   const [disableExportBtn, setDisableExportBtn] = useState(true);
   const [tooltipMessage, setTooltipMessage] = useState(NOTHING_SELECTED);
   const [open, setOpen] = useState(false);
-  // move anchorElement to a stable reference that does not change across renders.
-  const anchorRef = useRef<HTMLButtonElement>(null);
 
   const validateExportActionState = useCallback(() => {
     // set button state to disabled by default
@@ -43,32 +36,10 @@ export default function ExportAction(props: PropTypes) {
     validateExportActionState();
   }, [measures, validateExportActionState]);
 
-  const handleClick = (event: React.MouseEvent<HTMLElement>) => {
-    if (!disableExportBtn) {
-      setOpen(true);
-    }
-  };
-
-  const handleClose = () => {
+  const handleExport = (exportType: ExportType) => {
     setOpen(false);
+    onClick(exportType);
   };
-
-  const handleOptionClick = (
-    option: "Executable Export" | "Publishable Export"
-  ) => {
-    onClick(option);
-    handleClose();
-  };
-
-  function handleListKeyDown(event: React.KeyboardEvent) {
-    if (event.key === "Tab") {
-      event.preventDefault();
-      setOpen(false);
-    }
-    if (event.key === "Escape") {
-      setOpen(false);
-    }
-  }
 
   return (
     <>
@@ -92,62 +63,22 @@ export default function ExportAction(props: PropTypes) {
       >
         <div role="group" style={{ display: "inline-block" }}>
           <IconButton
-            onClick={handleClick}
+            onClick={() => setOpen(true)}
             disabled={disableExportBtn}
             data-testid="export-action-btn"
-            ref={anchorRef}
             aria-label={EXPORT_MEASURE}
+            aria-haspopup="dialog"
           >
             <Upload size={20} />
           </IconButton>
         </div>
       </Tooltip>
-
-      <Popper
+      <ExportMeasureDialog
         open={open}
-        anchorEl={anchorRef.current}
-        role={undefined}
-        transition
-        sx={{
-          zIndex: 99,
-        }}
-      >
-        {({ TransitionProps, placement }) => (
-          <Grow
-            {...TransitionProps}
-            style={{
-              transformOrigin: "left top",
-            }}
-          >
-            <Paper>
-              <ClickAwayListener onClickAway={handleClose}>
-                <MenuList
-                  autoFocusItem={open}
-                  id="share-menu"
-                  onKeyDown={handleListKeyDown}
-                >
-                  <MenuItem
-                    data-testId="executable-export-option"
-                    onClick={(e) => {
-                      handleOptionClick("Executable Export");
-                    }}
-                  >
-                    Executable Export
-                  </MenuItem>
-                  <MenuItem
-                    data-testId="publishable-export-option"
-                    onClick={(e) => {
-                      handleOptionClick("Publishable Export");
-                    }}
-                  >
-                    Publishable Export
-                  </MenuItem>
-                </MenuList>
-              </ClickAwayListener>
-            </Paper>
-          </Grow>
-        )}
-      </Popper>
+        measure={measures?.[0]}
+        onClose={() => setOpen(false)}
+        onExport={handleExport}
+      />
     </>
   );
 }
