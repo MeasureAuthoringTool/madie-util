@@ -717,6 +717,49 @@ describe("useTerminologyServiceApi", () => {
       );
     });
 
+    describe("updateValueSets", () => {
+      it("submits an update request and accepts a 202 response", async () => {
+        mockedAxios.get.mockResolvedValueOnce({ status: 202 });
+
+        await expect(
+          api.updateValueSets("FHIR", "1.0")
+        ).resolves.toBeUndefined();
+        expect(mockedAxios.get).toHaveBeenCalledWith(
+          `${baseUrl}/terminology/admin/implementation-guides/update-value-sets`,
+          {
+            headers: { Authorization: `Bearer ${getAccessToken()}` },
+            params: { ig: "FHIR", version: "1.0" },
+          }
+        );
+      });
+
+      it("reports when an update is already in progress", async () => {
+        mockedAxios.get.mockRejectedValueOnce({ response: { status: 409 } });
+
+        await expect(api.updateValueSets()).rejects.toThrow(
+          "VSES Data Update already in progress"
+        );
+      });
+
+      it("preserves the generic error and server message for other failures", async () => {
+        mockedAxios.get.mockRejectedValueOnce({
+          response: { status: 500, data: { message: "Service unavailable" } },
+        });
+
+        await expect(api.updateValueSets()).rejects.toThrow(
+          "An error occurred while updating Value Sets. Please try again. If the error persists, please contact the help desk.: Service unavailable"
+        );
+      });
+
+      it("reports the generic error for network failures", async () => {
+        mockedAxios.get.mockRejectedValueOnce(new Error("Network error"));
+
+        await expect(api.updateValueSets()).rejects.toThrow(
+          "An error occurred while updating Value Sets. Please try again. If the error persists, please contact the help desk."
+        );
+      });
+    });
+
     describe("deleteValueSet", () => {
       it("calls delete value set endpoint and returns the response", async () => {
         const response = {
