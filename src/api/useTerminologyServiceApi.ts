@@ -918,6 +918,10 @@ export class TerminologyServiceApi {
         }
       );
     } catch (error: any) {
+      if (error.response?.status === 409) {
+        throw new Error("VSES Data Update already in progress");
+      }
+
       let message =
         "An error occurred while updating Value Sets. Please try again. If the error persists, please contact the help desk.";
       if (error.response?.data?.message) {
