@@ -69,6 +69,28 @@ export class MeasureServiceApi {
     }
   }
 
+  async updateDraftValueSetOverrides(
+    measureId: string,
+    draftValueSetOverrides: DraftValueSetOverride[]
+  ): Promise<DraftValueSetOverride[]> {
+    try {
+      const response = await axios.put<DraftValueSetOverride[]>(
+        `${this.baseUrl}/measures/${measureId}/draft-value-set-overrides`,
+        draftValueSetOverrides ?? [],
+        {
+          headers: {
+            Authorization: `Bearer ${this.getAccessToken()}`,
+          },
+        }
+      );
+      return response.data;
+    } catch (error) {
+      const message = `Unable to update draft value set overrides for measure ${measureId}`;
+      console.error(message, error);
+      throw new Error(message);
+    }
+  }
+
   async fetchMeasureDraftStatuses(
     measureSetIds: string[]
   ): Promise<Record<string, boolean>> {
