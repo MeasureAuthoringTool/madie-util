@@ -230,6 +230,42 @@ describe("MeasureServiceApi admin coverage", () => {
     );
   });
 
+  it("updates draft value set overrides for a measure", async () => {
+    const overrides = [
+      { oid: "1.2.3.4", url: "http://example.org/vs", name: "Draft VS" },
+    ];
+    mockedAxios.put.mockResolvedValue({ data: overrides });
+
+    const result = await api.updateDraftValueSetOverrides("m1", overrides);
+
+    expect(result).toEqual(overrides);
+    expect(mockedAxios.put).toHaveBeenCalledWith(
+      `${mockBaseUrl}/measures/m1/draft-value-set-overrides`,
+      overrides,
+      expect.objectContaining({ headers: expect.any(Object) })
+    );
+  });
+
+  it("updates draft value set overrides with an empty list when none are provided", async () => {
+    mockedAxios.put.mockResolvedValue({ data: [] });
+
+    const result = await api.updateDraftValueSetOverrides("m1", undefined);
+
+    expect(result).toEqual([]);
+    expect(mockedAxios.put).toHaveBeenCalledWith(
+      `${mockBaseUrl}/measures/m1/draft-value-set-overrides`,
+      [],
+      expect.objectContaining({ headers: expect.any(Object) })
+    );
+  });
+
+  it("updateDraftValueSetOverrides throws error on failure", async () => {
+    mockedAxios.put.mockRejectedValue(new Error("fail"));
+    await expect(api.updateDraftValueSetOverrides("m1", [])).rejects.toThrow(
+      "Unable to update draft value set overrides for measure m1"
+    );
+  });
+
   it("fetchMeasure throws error for invalid id", async () => {
     mockedAxios.get.mockRejectedValue(new Error("fail"));
     await expect(api.fetchMeasure("badid")).rejects.toThrow();
