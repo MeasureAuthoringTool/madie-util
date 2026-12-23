@@ -173,6 +173,7 @@ export interface ValueSetSearchCriteriaValueSetParam {
   release?: string;
   count?: number;
   offset?: number;
+  includeDraft?: boolean;
 }
 
 export interface ValueSetsSearchCriteria {
@@ -197,6 +198,12 @@ export type FhirValueSetSearchParams = {
   includeDraft?: boolean;
 };
 
+export type ValueSetExpansionParams = {
+  oid?: string;
+  url?: string;
+  includeDraft?: boolean;
+};
+
 type QdmValueSetsSearchCriteria = {
   activeOnly: string;
   manifestExpansion: ManifestExpansion;
@@ -217,6 +224,24 @@ const cleanValueSetUrl = (url: string): string =>
 type CQLCodeWithCodeSystemOid = {
   cqlCode: CQL.CQLCode;
   codeSystemOid: string;
+};
+
+const buildExpansionErrorMessage = (
+  error: any,
+  manifestExpansion: ManifestExpansion,
+  helpDeskCode: string
+): string => {
+  const message = `An error occurred, please try again. If the error persists, please contact the help desk. (${helpDeskCode})`;
+  if (error?.response?.data?.diagnostic) {
+    const data = error.response.data;
+    return `Value Set (${data?.valueSetOid}) could not be expanded using ${
+      manifestExpansion ? "Manifest" : "Latest"
+    } (${data?.manifestExpansionFullUrl}). Per VSAC, \"${data.diagnostic}\"`;
+  }
+  if (error?.response?.data?.message) {
+    return `${message}: ${error.response.data.message}`;
+  }
+  return message;
 };
 
 export interface ValueSetExpansionResult {
@@ -274,22 +299,58 @@ export class TerminologyServiceApi {
       );
       return response.data;
     } catch (error) {
-      let message =
-        "An error occurred, please try again. If the error persists, please contact the help desk. (003)";
+      throw new Error(
+        buildExpansionErrorMessage(
+          error,
+          searchCriteria.manifestExpansion,
+          "003"
+        )
+      );
+    }
+  }
 
-      if (error.response?.data?.diagnostic) {
-        const data = error.response.data;
-        message = `Value Set (${
-          data?.valueSetOid
-        }) could not be expanded using ${
-          searchCriteria.manifestExpansion ? "Manifest" : "Latest"
-        } (${data?.manifestExpansionFullUrl}). Per VSAC, \"${
-          data.diagnostic
-        }\"`;
-      } else if (error.response?.data?.message) {
-        message = `${message}: ${error.response.data.message}`;
-      }
-      throw new Error(message);
+  async getValueSetExpansion(
+    valueSetParams: ValueSetExpansionParams,
+    manifestExpansion?: ManifestExpansion
+  ): Promise<FhirValueSet> {
+    const url = valueSetParams?.url
+      ? cleanValueSetUrl(valueSetParams.url)
+      : null;
+    const oid = valueSetParams?.oid?.trim() || null;
+    if (!url && !oid) {
+      return null;
+    }
+
+    const searchCriteria: ValueSetsSearchCriteria = {
+      profile: "",
+      activeOnly: manifestExpansion ? "true" : "false",
+      manifestExpansion: manifestExpansion,
+      includeExpansion: true,
+      valueSetParams: [
+        {
+          ...(url ? { url } : {}),
+          ...(oid ? { oid } : {}),
+          includeDraft: !!valueSetParams?.includeDraft,
+        },
+      ],
+    };
+
+    try {
+      const response = await axios.put(
+        `${this.baseUrl}/terminology/value-sets/fhir`,
+        searchCriteria,
+        {
+          headers: {
+            Authorization: `Bearer ${this.getAccessToken()}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+      return response.data?.[0] ?? null;
+    } catch (error) {
+      throw new Error(
+        buildExpansionErrorMessage(error, manifestExpansion, "005")
+      );
     }
   }
 
@@ -406,22 +467,13 @@ export class TerminologyServiceApi {
       if (error.code === "ERR_CANCELED") {
         throw error;
       }
-      let message =
-        "An error occurred, please try again. If the error persists, please contact the help desk. (004)";
-
-      if (error.response?.data?.diagnostic) {
-        const data = error.response.data;
-        message = `Value Set (${
-          data?.valueSetOid
-        }) could not be expanded using ${
-          searchCriteria.manifestExpansion ? "Manifest" : "Latest"
-        } (${data?.manifestExpansionFullUrl}). Per VSAC, \"${
-          data.diagnostic
-        }\"`;
-      } else if (error.response?.data?.message) {
-        message = `${message}: ${error.response.data.message}`;
-      }
-      throw new Error(message);
+      throw new Error(
+        buildExpansionErrorMessage(
+          error,
+          searchCriteria.manifestExpansion,
+          "004"
+        )
+      );
     }
   }
 

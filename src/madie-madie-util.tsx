@@ -43,6 +43,7 @@ import {
   type Version,
   type ValueSetSearchParams,
   type FhirValueSetSearchParams,
+  type ValueSetExpansionParams,
 } from "./api/useTerminologyServiceApi";
 import {
   default as useFhirElmTranslationServiceApi,
@@ -146,6 +147,7 @@ export {
   TerminologyServiceApi,
   ValueSetSearchParams,
   FhirValueSetSearchParams,
+  ValueSetExpansionParams,
   useFhirElmTranslationServiceApi,
   FhirElmTranslationServiceApi,
   RelevantElement,

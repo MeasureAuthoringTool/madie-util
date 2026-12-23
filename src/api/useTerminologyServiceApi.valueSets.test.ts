@@ -1287,6 +1287,112 @@ describe("TerminologyServiceApi Tests", () => {
     expect(result).toEqual([]);
   });
 
+  describe("getValueSetExpansion", () => {
+    const oid = "2.16.840.1.113883.3.464.1003.101.12.1001";
+    const url = `http://cts.nlm.nih.gov/fhir/ValueSet/${oid}`;
+
+    it("expands a value set declared by url without draft content", async () => {
+      axios.put = jest.fn().mockResolvedValue({ data: [officeVisitValueSet] });
+
+      const valueSet = await terminologyService.getValueSetExpansion(
+        { url: `'${url}'`, includeDraft: false },
+        testManifestExpansion
+      );
+
+      expect(axios.put).toHaveBeenCalledWith(
+        "test.url/terminology/value-sets/fhir",
+        {
+          profile: "",
+          activeOnly: "true",
+          manifestExpansion: testManifestExpansion,
+          includeExpansion: true,
+          valueSetParams: [{ url, includeDraft: false }],
+        },
+        expect.anything()
+      );
+      expect(valueSet.id).toEqual(oid);
+      expect(valueSet.name).toEqual("Office Visit");
+    });
+
+    it("expands a value set declared by OID with draft content included", async () => {
+      axios.put = jest.fn().mockResolvedValue({ data: [officeVisitValueSet] });
+
+      await terminologyService.getValueSetExpansion(
+        { oid: ` ${oid} `, includeDraft: true },
+        testManifestExpansion
+      );
+
+      expect(axios.put).toHaveBeenCalledWith(
+        "test.url/terminology/value-sets/fhir",
+        expect.objectContaining({
+          activeOnly: "true",
+          manifestExpansion: testManifestExpansion,
+          includeExpansion: true,
+          valueSetParams: [{ oid, includeDraft: true }],
+        }),
+        expect.anything()
+      );
+    });
+
+    it("sends both the url and the OID when the value set declares both", async () => {
+      axios.put = jest.fn().mockResolvedValue({ data: [officeVisitValueSet] });
+
+      await terminologyService.getValueSetExpansion({ oid, url });
+
+      expect(axios.put).toHaveBeenCalledWith(
+        "test.url/terminology/value-sets/fhir",
+        expect.objectContaining({
+          activeOnly: "false",
+          manifestExpansion: undefined,
+          valueSetParams: [{ url, oid, includeDraft: false }],
+        }),
+        expect.anything()
+      );
+    });
+
+    it("gives no value set when neither a url nor an OID is given", async () => {
+      axios.put = jest.fn();
+
+      expect(
+        await terminologyService.getValueSetExpansion({ url: "", oid: "  " })
+      ).toBeNull();
+      expect(axios.put).not.toHaveBeenCalled();
+    });
+
+    it("gives no value set when the terminology service returns none", async () => {
+      axios.put = jest.fn().mockResolvedValue({ data: [] });
+
+      expect(await terminologyService.getValueSetExpansion({ oid })).toBeNull();
+    });
+
+    it("throws the VSAC diagnostic when the value set cannot be expanded", async () => {
+      const response = {
+        valueSetOid: oid,
+        manifestExpansionFullUrl: testManifestExpansion.fullUrl,
+        diagnostic: "Unable to expand value set",
+      };
+      axios.put = jest.fn().mockRejectedValue({ response: { data: response } });
+
+      await expect(
+        terminologyService.getValueSetExpansion({ oid }, testManifestExpansion)
+      ).rejects.toThrow(
+        `Value Set (${oid}) could not be expanded using Manifest (${testManifestExpansion.fullUrl}). Per VSAC, "${response.diagnostic}"`
+      );
+    });
+
+    it("throws a help desk message when the terminology service fails", async () => {
+      axios.put = jest
+        .fn()
+        .mockRejectedValue({ response: { data: { message: "boom" } } });
+
+      await expect(
+        terminologyService.getValueSetExpansion({ oid })
+      ).rejects.toThrow(
+        "An error occurred, please try again. If the error persists, please contact the help desk. (005): boom"
+      );
+    });
+  });
+
   it("should set all required FHIR ValueSet properties for DRC", () => {
     const measureBundle = officeVisitMeasureBundle;
 
