@@ -198,11 +198,6 @@ export type FhirValueSetSearchParams = {
   includeDraft?: boolean;
 };
 
-/**
- * Identifies one value set to expand. QDM declares value sets by OID and QI-Core by
- * url; the terminology service resolves an OID to its VSAC canonical url when no url
- * is given.
- */
 export type ValueSetExpansionParams = {
   oid?: string;
   url?: string;
