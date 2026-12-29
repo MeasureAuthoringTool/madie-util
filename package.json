@@ -117,7 +117,9 @@
   "types": "dist/madie-madie-util.d.ts",
   "overrides": {
     "dset": "^3.1.2",
+    "css-select": "^7.0.0",
     "css-what": "^8.1.0",
+    "html-react-parser": "^6.1.13",
     "mongodb": "^7.8.0"
   }
 }
