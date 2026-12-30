@@ -42,6 +42,24 @@ describe("MeasureServiceApi", () => {
     measureServiceApi = new MeasureServiceApi("test.url", getAccessToken);
   });
 
+  it("fetches model capability statements", async () => {
+    mockedAxios.get.mockResolvedValueOnce({
+      data: { model: "QI-Core v6.0.0", supportsBuilder: true },
+    });
+
+    await expect(
+      measureServiceApi.fetchModelCapabilityStatement("QI-Core v6.0.0")
+    ).resolves.toEqual({ model: "QI-Core v6.0.0", supportsBuilder: true });
+  });
+
+  it("returns null when a model capability statement is unavailable", async () => {
+    mockedAxios.get.mockRejectedValueOnce(new Error("not found"));
+
+    await expect(
+      measureServiceApi.fetchModelCapabilityStatement("Unknown Model")
+    ).resolves.toBeNull();
+  });
+
   it("It should trigger success fetchMeasureBundle", async () => {
     mockedAxios.get.mockResolvedValueOnce({ data: {} });
     const result = await measureServiceApi.fetchMeasureBundle(measure);
