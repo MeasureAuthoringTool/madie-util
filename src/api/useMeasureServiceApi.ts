@@ -20,28 +20,13 @@ import {
   SharedUser,
   MeasureCounts,
   DraftValueSetOverride,
+  ModelCapabilityStatement,
 } from "@madie/madie-models";
 import { AxiosResponse } from "axios";
 import useOktaTokens from "../hooks/useOktaTokens";
 import _ from "lodash";
 import qs from "qs";
 import { Bundle } from "fhir/r4";
-
-export interface ModelCapabilityStatement {
-  model: string;
-  modelShortName: string;
-  family: string;
-  version: string;
-  baseFhirVersion?: string;
-  primaryPatientProfile?: string;
-  profileDocumentationBaseUrl?: string;
-  supportsBuilder: boolean;
-  supportsDraftCreation: boolean;
-  validationMode: string;
-  npmPackageId?: string;
-  modelInfoPackageId?: string;
-  active: boolean;
-}
 
 export class MeasureServiceApi {
   constructor(private baseUrl: string, private getAccessToken: () => string) {}
